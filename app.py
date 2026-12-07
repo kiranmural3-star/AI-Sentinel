@@ -23,6 +23,7 @@ def api_analyze():
     ui_ctx = {
         "deployment": data.get("deployment", "public_api"),
         "sensitive_data": bool(data.get("sensitive_data", False)),
+        "language": data.get("language", "auto"),
     }
     result = analyze_code(code, ui_ctx)
     return jsonify(result)
@@ -37,8 +38,9 @@ def api_fix():
     ui_ctx = {
         "deployment": data.get("deployment", "public_api"),
         "sensitive_data": bool(data.get("sensitive_data", False)),
+        "language": data.get("language", "auto"),
     }
-    fixed, changes = fix_code(code)
+    fixed, changes = fix_code(code, ui_ctx.get("language", "auto"))
     return jsonify({
         "fixed_code": fixed,
         "changes": changes,
@@ -53,7 +55,7 @@ def api_samples():
     samples_dir = os.path.join(BASE, "samples")
     if os.path.isdir(samples_dir):
         for name in sorted(os.listdir(samples_dir)):
-            if name.endswith(".py"):
+            if name.endswith((".py", ".js", ".ts", ".java", ".c", ".cpp", ".cs", ".go", ".php", ".rb")):
                 with open(os.path.join(samples_dir, name), encoding="utf-8") as f:
                     out[name] = f.read()
     return jsonify(out)

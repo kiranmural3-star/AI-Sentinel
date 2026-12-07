@@ -9,7 +9,13 @@ import re
 SOURCE_PATTERNS = [
     "request.args", "request.form", "request.json", "request.values",
     "request.data", "request.cookies", "request.headers",
-    "input(", "sys.argv",
+    "req.query", "req.body", "req.params", "request.query",
+    "$_GET", "$_POST", "$_REQUEST", "$_COOKIE",
+    "document.location", "location.search", "location.hash",
+    "process.argv", "sys.argv", "argv[",
+    "input(", "raw_input(", "prompt(", "readline(",
+    "getParameter(", "getQueryString", "params[",
+    "Scanner(", "BufferedReader(", "Console.ReadLine", "fmt.Scan",
 ]
 SENSITIVE_WORDS = [
     "password", "passwd", "pwd", "secret", "token", "api_key", "apikey",
@@ -80,6 +86,250 @@ def _taint_analysis(tree, lines):
 
 def _split_names(text):
     return set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text or ""))
+
+
+# ---- Multi-language support ----
+# The engine is language-agnostic at heart: most checks are line-based
+# patterns (eval, MD5, hardcoded secrets, ...) that look the same in
+# Python, JavaScript, Java, C, Go, PHP and Ruby. Python gets an extra
+# AST pass on top; other languages run on the generic checks alone.
+
+def detect_language(code, override=None):
+    if override and override != "auto":
+        return override
+    text = code or ""
+    low = text.lower()
+    score = {}
+
+    def add(lang, n):
+        score[lang] = score.get(lang, 0) + n
+
+    if "<?php" in low or "$_get" in low or "$_post" in low:
+        add("PHP", 5)
+    if re.search(r"\bpackage\s+main\b", text) or re.search(r"\bfmt\.Print", text) or re.search(r"\bfunc\s+main\s*\(", text):
+        add("Go", 5)
+    if "import java." in low or re.search(r"\bpublic\s+class\b", text):
+        add("Java", 5)
+    if "System.out" in text or "public static void main" in text:
+        add("Java", 3)
+    if re.search(r"\busing\s+System\b", text) or "Console.WriteLine" in text:
+        add("C#", 5)
+    if re.search(r"^\s*#include\s*<", text, re.M) and re.search(r"\bint\s+main\s*\(", text):
+        add("C", 4)
+    if "std::" in text or "cout <<" in text or "cin >>" in text:
+        add("C++", 4)
+    if re.search(r"\bdef\b.*\bend\b", text, re.S) and ("puts " in text or "require '" in text):
+        add("Ruby", 4)
+    if "require(" in text or "module.exports" in text or "console.log" in text or "=>" in text or re.search(r"\bconst\s+\w+\s*=\s*require", text):
+        add("JavaScript", 3)
+    if re.search(r":\s*(string|number|boolean)\s*[=;\)]", text) and ("interface " in text or "import " in text):
+        add("TypeScript", 3)
+    if re.search(r"^\s*def\s+\w+\s*\(", text, re.M) or re.search(r"^\s*import\s+\w+", text, re.M) or "from flask import" in low or "print(" in text:
+        add("Python", 3)
+    if "document." in text or "window." in text:
+        add("JavaScript", 2)
+    if "<html" in low:
+        add("HTML", 3)
+    if not score:
+        return "Unknown"
+    return max(score, key=lambda k: score[k])
+
+
+def _generic_taint(lines):
+    """Taint tracking without an AST: a variable is tainted if it is
+    assigned from a user-input source, or from a tainted variable."""
+    assigns = []  # (target, rhs_text)
+    pat = re.compile(r"^\s*(?:const|let|var|final|static\s+)?\s*(?:String|int|long|char\*|auto)?\s*\$?([A-Za-z_][A-Za-z0-9_]*)\s*(?:=|:=|\.append\()\s*(.+)$")
+    for raw in lines:
+        m = pat.match(raw)
+        if m:
+            assigns.append((m.group(1), m.group(2)))
+    tainted = set()
+    # Function / method parameters are untrusted input too
+    # (e.g. Java login(String username, ...) with no req.* source in the file).
+    for raw in lines:
+        m = re.search(r"\(([^)]*)\)\s*(?:\{|=>|:|throws)", raw)
+        if m:
+            for name in re.findall(r"([A-Za-z_][A-Za-z0-9_]*)", m.group(1)):
+                if name not in {"String", "int", "long", "char", "bool", "boolean", "void", "final", "public", "private"}:
+                    tainted.add(name)
+    # A variable used on the same line as a source (e.g. sprintf(cmd, ..., argv[1]))
+    # is tainted too, unless it is a known function/keyword.
+    stop = {"req", "res", "request", "response", "console", "document", "window",
+            "sprintf", "printf", "fprintf", "snprintf", "strcpy", "strcat",
+            "if", "for", "while", "return", "new", "this", "self", "int", "char"}
+    for raw in lines:
+        if _is_source(raw):
+            clean = re.sub(r"['\"][^'\"]*['\"]", "", raw)
+            clean = re.sub(r"\.\s*[A-Za-z_][A-Za-z0-9_]*", "", clean)
+            for name in _split_names(clean):
+                if name not in stop and name not in tainted:
+                    tainted.add(name)
+    for _ in range(4):
+        changed = False
+        for target, rhs in assigns:
+            if _is_source(rhs) or (_split_names(rhs) & tainted):
+                if target not in tainted:
+                    tainted.add(target)
+                    changed = True
+        if not changed:
+            break
+    return tainted
+
+
+def _generic_routes(lines):
+    routes = []
+    pats = [
+        re.compile(r"""(?:app|router)\.(?:get|post|put|delete|patch)\s*\(\s*['"]([^'"]+)['"]"""),
+        re.compile(r"""@(?:Get|Post|Put|Delete|Request)Mapping\s*\(\s*['"]([^'"]+)['"]"""),
+        re.compile(r"""@app\.(?:route|get|post)\s*\(\s*['"]([^'"]+)['"]"""),
+    ]
+    for i, raw in enumerate(lines, start=1):
+        for pat in pats:
+            m = pat.search(raw)
+            if m:
+                path = m.group(1)
+                nearby = " ".join(lines[i - 1:min(len(lines), i + 9)]).lower()
+                has_auth = _contains_any(nearby, AUTH_DECORATORS) or "login" in nearby or "auth" in nearby
+                routes.append({"path": path, "func": path.strip("/").replace("/", "_") or "root",
+                               "line": i, "has_auth": has_auth})
+                break
+    return routes
+
+
+def _make_generic(base, title, cwe, lineno, lines, routes, tainted, ui_ctx, desc, fix, extra_ctx=None):
+    code = _line_text(lines, lineno)
+    names = _split_names(code)
+    is_tainted = bool(names & tainted) or _is_source(code)
+    route = None
+    for r in routes:
+        if r["line"] <= lineno:
+            route = r
+    ctx = {
+        "tainted": is_tainted,
+        "in_route": route is not None,
+        "route": route["path"] if route else None,
+        "public_route": bool(route and not route["has_auth"]),
+        "sensitive": _contains_any(code, SENSITIVE_WORDS),
+    }
+    if extra_ctx:
+        ctx.update(extra_ctx)
+    score, level, reasons = _score(base, ctx, ui_ctx)
+    return {
+        "title": title, "cwe": cwe, "line": lineno, "code": code,
+        "description": desc, "fix": fix,
+        "risk_score": score, "level": level, "why": reasons,
+        "context": {"tainted_flow": ctx["tainted"], "route": ctx["route"],
+                    "public_route": ctx["public_route"], "sensitive": ctx["sensitive"]},
+    }
+
+
+def _generic_checks(lines, routes, tainted, ui_ctx):
+    """Language-agnostic line checks. Deduplication by (title, line)
+    in analyze_code keeps these from double-counting AST findings."""
+    out = []
+    # Variables made safe by basename / path.join / resolve are not a traversal.
+    sanitized = set()
+    for raw in lines:
+        m = re.match(r"\s*(?:const|let|var)?\s*\$?([A-Za-z_][A-Za-z0-9_]*)\s*(?:=|:=)\s*(.+)$", raw)
+        if m and ("basename" in m.group(2) or "path.join" in m.group(2) or "resolve" in m.group(2)):
+            sanitized.add(m.group(1))
+    joined = "\n".join(lines)
+    for i, raw in enumerate(lines, start=1):
+        low = raw.lower()
+        if raw.strip().startswith(("//", "#", "/*", "*", "--")):
+            continue  # comments are not code
+        names = _split_names(raw)
+        tainted_here = bool(names & tainted) or _is_source(raw)
+
+        # SQL injection: query/execute with concatenation, template or % formatting,
+        # or with a tainted variable as the query itself
+        if re.search(r"(execute|executemany|executeQuery|executeUpdate|query)\s*\(", raw, re.I):
+            m_call = re.search(r"\((.*)$", raw)
+            first_arg_tainted = False
+            if m_call:
+                args = m_call.group(1)
+                first = args.split(",")[0].strip()
+                # A string literal as the query means placeholders/parameters, not injection
+                if not first.startswith(("'", '"', "`")):
+                    first_arg_tainted = any(a.strip().lstrip("$").rstrip(");") in tainted for a in args.split(","))
+            if (("+" in raw or "${" in raw or re.search(r"f['\"]", raw) or ".format(" in raw or ("%" in raw and "%s" in raw)) and tainted_here) or first_arg_tainted:
+                out.append(_make_generic(9.0, "SQL injection", "CWE-89", i, lines, routes, tainted, ui_ctx,
+                    "User input is built directly into a SQL query. An attacker can change the query and read, change or delete data.",
+                    "Use a parameterized query with placeholders, never string concatenation or templates."))
+        # XSS: innerHTML / document.write / res.send with user input
+        if re.search(r"\.innerHTML\s*=", raw) or re.search(r"document\.write\s*\(", raw) or re.search(r"dangerouslySetInnerHTML", raw):
+            if tainted_here:
+                out.append(_make_generic(7.5, "Cross-site scripting (XSS)", "CWE-79", i, lines, routes, tainted, ui_ctx,
+                    "User input is inserted into HTML without escaping, so script tags in the input can run in a victim's browser.",
+                    "Escape the value before inserting it, or use textContent / a template that auto-escapes."))
+        if re.search(r"\b(res|response)\.(send|write)\s*\(\s*[`\"']", raw) and tainted_here and ("+" in raw or "${" in raw or re.search(r"f['\"]", raw)):
+            out.append(_make_generic(7.5, "Cross-site scripting (XSS)", "CWE-79", i, lines, routes, tainted, ui_ctx,
+                    "User input is sent back in an HTML response without escaping.",
+                    "Use a template that auto-escapes, or escape the value first."))
+        if re.search(r"\becho\b", raw) and ("$_GET" in raw or "$_POST" in raw or tainted_here):
+            out.append(_make_generic(7.5, "Cross-site scripting (XSS)", "CWE-79", i, lines, routes, tainted, ui_ctx,
+                    "User input is echoed into HTML without escaping.",
+                    "Escape output with htmlspecialchars() before echoing it."))
+        # Command injection (generic, not the Python AST one)
+        if re.search(r"\b(child_process\.exec|execSync|shell_exec|system|popen|Runtime\.getRuntime\(\)\.exec|ProcessBuilder|exec\s*\()\b", raw) or re.search(r"\bexec\s*\(", raw):
+            if tainted_here or "shell=True" in raw:
+                out.append(_make_generic(9.0, "Command injection", "CWE-78", i, lines, routes, tainted, ui_ctx,
+                    "A shell command is built from input. An attacker can run OS commands on the server.",
+                    "Avoid the shell: run a fixed command with an argument list, and validate the input first."))
+        if "shell=True" in raw:
+            out.append(_make_generic(9.0, "Command injection", "CWE-78", i, lines, routes, tainted, ui_ctx,
+                "A command is run with shell=True, so input can break out into extra shell commands.",
+                "Use shell=False with a list of arguments instead."))
+        # eval / exec as code
+        if re.search(r"\beval\s*\(", raw):
+            out.append(_make_generic(9.0, "Code injection (eval / exec)", "CWE-95", i, lines, routes, tainted, ui_ctx,
+                "eval() runs input as code. Any attacker-controlled input here is full code execution.",
+                "Do not use eval on user data. Parse data with JSON.parse / json.loads instead."))
+        # Weak hash, any language
+        if re.search(r"\bmd5\s*\(", raw, re.I) or "md5Hex" in raw or re.search(r"MessageDigest.*MD5", raw) or re.search(r"createHash\s*\(\s*['\"]md5", raw) or "Digest::MD5" in raw:
+            out.append(_make_generic(5.0, "Weak hash (MD5 / SHA1)", "CWE-327", i, lines, routes, tainted, ui_ctx,
+                "MD5 and SHA1 are broken for security use and are fast to brute-force, especially for passwords.",
+                "For passwords use bcrypt / argon2. For general hashing use SHA-256."))
+        if re.search(r"\bsha1\s*\(", raw, re.I) or re.search(r"MessageDigest.*SHA-1", raw) or re.search(r"createHash\s*\(\s*['\"]sha1", raw):
+            out.append(_make_generic(5.0, "Weak hash (MD5 / SHA1)", "CWE-327", i, lines, routes, tainted, ui_ctx,
+                "MD5 and SHA1 are broken for security use and are fast to brute-force, especially for passwords.",
+                "For passwords use bcrypt / argon2. For general hashing use SHA-256."))
+        # Insecure random for a security value, any language
+        if re.search(r"\b(Math\.random|rand\s*\(|rand\.[A-Za-z]+|Random\s*\(|random\.randint|random\.choice|randint)\b", raw):
+            if _contains_any(raw, ["token", "password", "secret", "key", "otp"]):
+                out.append(_make_generic(5.0, "Insecure random for security value", "CWE-338", i, lines, routes, tainted, ui_ctx,
+                    "This random generator is predictable and must not be used for tokens, passwords or OTPs.",
+                    "Use a cryptographic random source: crypto.randomBytes / secrets / SecureRandom."))
+        # Unsafe deserialization, any language
+        if re.search(r"\b(unserialize\s*\(|ObjectInputStream|readObject\s*\(|Marshal\.load|yaml\.load\s*\()", raw) and "safe" not in low:
+            out.append(_make_generic(9.0, "Unsafe deserialization", "CWE-502", i, lines, routes, tainted, ui_ctx,
+                "Deserializing untrusted data can execute code while loading it.",
+                "Use JSON for untrusted data. Only deserialize data you created and trust completely."))
+        # SSRF, any language (only when the URL comes from user input)
+        if re.search(r"\b(fetch|axios\.get|axios\s*\(|http\.get|https\.get|HttpClient|curl_exec|requests\.get|urllib.*urlopen)\b", raw):
+            if tainted_here:
+                out.append(_make_generic(7.5, "Server-side request forgery (SSRF)", "CWE-918", i, lines, routes, tainted, ui_ctx,
+                    "The app fetches a URL that may come from user input. An attacker can make the server hit internal services.",
+                    "Allow-list hosts, validate the URL, and block private / localhost addresses before fetching."))
+        # Path traversal, any language
+        if re.search(r"\b(fopen|readFile|readFileSync|createReadStream|File\.read|send_file)\b", raw) and tainted_here and "basename" not in raw and "path.join" not in raw and not (names & sanitized):
+            out.append(_make_generic(7.5, "Path traversal", "CWE-22", i, lines, routes, tainted, ui_ctx,
+                "A file path built from user input is opened directly. An attacker can use ../ to read files outside the intended folder.",
+                "Resolve the path, check it stays inside the allowed folder, and reject names containing / or .."))
+        # Hardcoded secret, any language (const/let/var/String/$var/API_KEY = "value")
+        m = re.match(r"\s*(?:const|let|var|final|static|private|public)?\s*(?:String|char\*|string)?\s*\$?([A-Za-z_][A-Za-z0-9_]*)\s*(?:=|:=)\s*['\"]([^'\"]{4,})['\"]", raw)
+        if m and any(w in m.group(1).lower() for w in ("password", "passwd", "api_key", "apikey", "secret", "token")) and "environ" not in low and "getenv" not in low and "process.env" not in low and "{" not in raw:
+            out.append(_make_generic(7.5, "Hardcoded secret", "CWE-798", i, lines, routes, tainted, ui_ctx,
+                "A secret is written directly in the code. Anyone who sees the code, including in git history, gets it.",
+                "Load it from an environment variable — never commit the real value.", {"sensitive": True}))
+    # Sensitive route without a login check (generic routes only)
+    for r in routes:
+        if not r["has_auth"] and _contains_any(r["func"] + " " + r["path"], ["admin", "payment", "delete", "settings", "billing"]):
+            out.append(_make_generic(7.5, "Sensitive route without login check", "CWE-862", r["line"], lines, routes, tainted, ui_ctx,
+                f"The {r['path']} route handles sensitive actions but has no login check.",
+                "Add a login / auth check to this route and verify the user's permission.", {"sensitive": True}))
+    return out
 
 
 def _routes_and_funcs(tree, lines):
@@ -204,8 +454,16 @@ def _make(base, title, cwe, lineno, lines, tree, routes, tainted, ui_ctx, desc, 
 def analyze_code(code, ui_ctx=None):
     """Main entry point. Returns a dict ready for JSON."""
     ui_ctx = ui_ctx or {}
+    language = detect_language(code, ui_ctx.get("language"))
     lines = (code or "").splitlines()
     findings = []
+    if language != "Python":
+        # No AST for other languages: generic, language-agnostic checks.
+        routes = _generic_routes(lines)
+        tainted = _generic_taint(lines)
+        findings.extend(_generic_checks(lines, routes, tainted, ui_ctx))
+        findings = _dedup_sort(findings)
+        return _finish(findings, lines, routes, language)
     try:
         tree = ast.parse(code or "")
     except SyntaxError as e:
@@ -227,7 +485,7 @@ def analyze_code(code, ui_ctx=None):
         routes, _func_auth = _routes_and_funcs(tree, lines)
         tainted = _taint_analysis(tree, lines)
     else:
-        routes, tainted = [], set()
+        routes, tainted = _generic_routes(lines), _generic_taint(lines)
 
     # ---- Regex / line checks (work even without a perfect AST) ----
     joined = code or ""
@@ -253,8 +511,11 @@ def analyze_code(code, ui_ctx=None):
                 "Use app.run(debug=False) in production, or better, run behind gunicorn / a real server.",
                 {}) if tree is not None else _simple(5.0, "Debug mode enabled", "CWE-489", i, raw))
 
+    # Generic checks also run for Python: they catch the same issues in
+    # other languages' syntax and are deduped against AST findings.
+    findings.extend(_generic_checks(lines, routes, tainted, ui_ctx))
     if tree is None:
-        return _finish(findings, lines, routes)
+        return _finish(_dedup_sort(findings), lines, routes, language)
 
     # ---- AST checks ----
     for node in ast.walk(tree):
@@ -383,7 +644,10 @@ def analyze_code(code, ui_ctx=None):
                 "Add @login_required (or your auth decorator) to this route and check the user's permission.",
                 {"sensitive": True}))
 
-    # Deduplicate by (title, line)
+    return _finish(_dedup_sort(findings), lines, routes, language)
+
+
+def _dedup_sort(findings):
     seen = set()
     unique = []
     for f in findings:
@@ -392,7 +656,7 @@ def analyze_code(code, ui_ctx=None):
             seen.add(key)
             unique.append(f)
     unique.sort(key=lambda f: -f["risk_score"])
-    return _finish(unique, lines, routes)
+    return unique
 
 
 def _simple(score, title, cwe, lineno, raw):
@@ -411,7 +675,7 @@ def _simple(score, title, cwe, lineno, raw):
             "context": {"tainted_flow": False, "route": None, "public_route": False, "sensitive": False}}
 
 
-def _finish(findings, lines, routes):
+def _finish(findings, lines, routes, language="Unknown"):
     counts = {"Critical": 0, "High": 0, "Medium": 0, "Low": 0}
     for f in findings:
         counts[f["level"]] = counts.get(f["level"], 0) + 1
@@ -436,6 +700,7 @@ def _finish(findings, lines, routes):
             "security_score": security_score, "grade": grade,
             "max_risk": max_risk, "lines": len(lines),
             "routes": [r["path"] for r in routes],
+            "language": language,
         },
         "findings": findings,
     }

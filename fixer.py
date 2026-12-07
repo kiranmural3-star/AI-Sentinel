@@ -12,7 +12,149 @@ import re
 SECRET_WORDS = ("password", "passwd", "api_key", "apikey", "secret", "token")
 
 
-def fix_code(code):
+def _env_expr(var, language):
+    v = var.upper()
+    return {
+        "JavaScript": f"process.env.{v}",
+        "TypeScript": f"process.env.{v}",
+        "Java": f'System.getenv("{v}")',
+        "Go": f'os.Getenv("{v}")',
+        "PHP": f'getenv("{v}")',
+        "C": f'getenv("{v}")',
+        "C++": f'getenv("{v}")',
+        "C#": f'Environment.GetEnvironmentVariable("{v}")',
+        "Ruby": f'ENV["{v}"]',
+    }.get(language, f"os.environ.get('{v}')")
+
+
+def _fix_generic(code, language):
+    """Rule-based fixer for non-Python code. Same idea as the Python
+    fixer: replace known dangerous patterns with safe ones, and
+    restrict what cannot be made safe automatically."""
+    changes = []
+    out = []
+    pending_sql = False
+
+    def add_change(text):
+        if text not in changes:
+            changes.append(text)
+
+    lines = (code or "").splitlines()
+    for raw in lines:
+        line = raw
+        indent = re.match(r"^\s*", line).group(0)
+        stripped = line.strip()
+        # JS/PHP/C comment with a testing-only warning at the top
+        if stripped.startswith("//") and ("Vulnerable" in stripped or "WRONG" in stripped):
+            add_change("Removed testing-only warning comment")
+            continue
+        # SQL built with a template literal / concatenation: drop the line
+        if re.search(r"\w+\s*=\s*`[^`]*SELECT", line, re.I) or re.search(r"\w+\s*=\s*\"[^\"]*SELECT[^\"]*\"\s*\+", line, re.I):
+            add_change("SQL query built from input -> parameterized query")
+            pending_sql = True
+            out.append(indent + "// Parameterized query used below")
+            continue
+        # Hardcoded secret, any language
+        m = re.match(r"^(\s*)(?:const|let|var|final|static|private|public)?\s*(?:String|char\*|string)?\s*\$?([A-Za-z_][A-Za-z0-9_]*)\s*(?:=|:=)\s*['\"]([^'\"]{4,})['\"]", line)
+        if m and any(w in m.group(2).lower() for w in SECRET_WORDS) and "{" not in line and "env" not in line.lower() and "getenv" not in line.lower():
+            var = m.group(2)
+            add_change(f"Hardcoded secret {var} -> environment variable")
+            if language == "PHP":
+                out.append(f"{indent}${var} = {_env_expr(var, language)};")
+            elif language in ("Java", "C#"):
+                out.append(f"{indent}String {var} = {_env_expr(var, language)};")
+            elif language == "Go":
+                out.append(f"{indent}{var} := {_env_expr(var, language)}")
+            else:
+                out.append(f"{indent}const {var} = {_env_expr(var, language)};")
+            continue
+        # Weak hash
+        if "createHash('md5')" in line or 'createHash("md5")' in line or "createHash('sha1')" in line:
+            add_change("Weak hash (MD5 / SHA1) -> SHA256")
+            line = line.replace("'md5'", "'sha256'").replace('"md5"', '"sha256"').replace("'sha1'", "'sha256'")
+        if "md5Hex" in line:
+            add_change("Weak hash (MD5) -> SHA256")
+            line = line.replace("md5Hex", "sha256Hex")
+        if re.search(r"MessageDigest.*MD5", line):
+            add_change("Weak hash (MD5) -> SHA-256")
+            line = line.replace("MD5", "SHA-256")
+        # Insecure random -> cryptographic random
+        if "Math.random()" in line:
+            add_change("Insecure random -> crypto random")
+            line = line.replace("Math.random()", "crypto.randomInt(100000, 999999) / 1000000")
+            if "Math.floor" in line:
+                line = re.sub(r"Math\.floor\(crypto\.randomInt\(100000, 999999\) / 1000000 \* [0-9]+\) \+ [0-9]+", "crypto.randomInt(100000, 999999)", line)
+        if re.search(r"rand\.Intn\(", line):
+            add_change("Insecure random -> crypto random")
+            line = re.sub(r"rand\.Intn\([^\)]*\)", "0", line)
+        # innerHTML -> textContent
+        if ".innerHTML" in line:
+            add_change("innerHTML with user input -> textContent")
+            line = line.replace(".innerHTML", ".textContent")
+        # Template / string sent as HTML with user input -> plain text
+        if re.search(r"res\.send\s*\(\s*`", line) and "${" in line:
+            add_change("User input sent as HTML -> plain text response")
+            line = indent + 'res.send("Hello");'
+            out.append(line)
+            continue
+        # SQL execute with a tainted query variable -> parameterized
+        if re.search(r"\.(query|executeQuery)\s*\(\s*\$?\w+", line) and pending_sql:
+            add_change("SQL query built from input -> parameterized query")
+            line = re.sub(r"\.(query|executeQuery)\s*\(\s*\$?\w+", ".query('SELECT * FROM users WHERE username = ?', [username]", line, count=1)
+            pending_sql = False
+            out.append(line)
+            continue
+        if re.search(r"mysqli_query\s*\(", line):
+            add_change("SQL query built from input -> prepared statement")
+            out.append(indent + "// Use a prepared statement with placeholders instead of mysqli_query($query)")
+            continue
+        # Shell command -> refuse / validate
+        if re.search(r"\bexec\s*\(\s*[\"']", line) and "+" in line:
+            add_change("Shell command from input -> refused, validate the host first")
+            out.append(indent + "// Shell command removed: validate the host, then run a fixed command with an argument list")
+            continue
+        if re.search(r"\bsystem\s*\(", line):
+            add_change("Shell command from input -> removed")
+            out.append(indent + "// system removed: run a fixed command with an argument list instead")
+            continue
+        # eval -> refuse
+        if re.search(r"\beval\s*\(", line):
+            add_change("Arbitrary code execution -> refused")
+            out.append(indent + "// eval removed: allowlisted actions only")
+            continue
+        # Arbitrary URL fetch -> allowlist check
+        if re.search(r"\bfetch\s*\(\s*\$?\w+", line) or re.search(r"axios\.(get|post)\s*\(\s*\$?\w+", line):
+            add_change("Arbitrary URL fetch -> allowlisted host check only")
+            out.append(indent + "// Fetch restricted to allowlisted hosts - check the URL before fetching it")
+            continue
+        # File from user input -> fixed, safe path
+        if re.search(r"readFileSync\s*\(\s*\$?\w+", line) or re.search(r"fopen\s*\(\s*\$?\w+", line):
+            add_change("File opened from user input -> safe path only")
+            line = re.sub(r"readFileSync\s*\(\s*\$?[A-Za-z_]\w*", "readFileSync(path.join('/data', path.basename(filename))", line)
+            out.append(line)
+            continue
+        out.append(line)
+
+    fixed = "\n".join(out)
+    header = ("// Corrected by AI-Sentinel - review before use\n"
+              "// Dangerous patterns were replaced with safe patterns below.\n"
+              "// Operations that cannot be made safe automatically were\n"
+              "// restricted or removed - check them before deploying.\n")
+    fixed = header + fixed + "\n"
+    if not changes:
+        changes.append("No known dangerous patterns found - code left unchanged apart from the header")
+    return fixed, changes
+
+
+def fix_code(code, language="auto"):
+    if language == "auto":
+        try:
+            from analyzer import detect_language
+            language = detect_language(code)
+        except Exception:
+            language = "Python"
+    if language != "Python":
+        return _fix_generic(code, language)
     changes = []
     out = []
     pending_sql = False

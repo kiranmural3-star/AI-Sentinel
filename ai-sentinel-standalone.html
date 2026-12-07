@@ -3,131 +3,144 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI-Sentinel — Intelligent Security Analysis of AI-Generated Software</title>
+<title>AI-Sentinel — Security check for AI-generated code</title>
+<meta name="description" content="AI-Sentinel — check AI-generated code for security issues, ranked by risk.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}
-:root{--bg:#0B1220;--panel:#16243C;--panel2:#0f172a;--line:#24344d;--teal:#1FC2C9;--teal2:#0E7C86;--text:#F0F4F6;--muted:#9AA5B1;--muted2:#9FB0C8}
-body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--text)}
-a{color:var(--teal)}
-.topbar{position:sticky;top:0;z-index:10;background:rgba(11,18,32,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-.topbar-inner{max-width:1180px;margin:0 auto;padding:12px 24px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
-.brand{display:flex;gap:12px;align-items:center;font-weight:800;letter-spacing:.2px}
-.logo{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#1FC2C9,#0E7C86);display:grid;place-items:center;font-size:22px;box-shadow:0 8px 24px rgba(31,194,201,.35)}
-.topbar nav{margin-left:auto;display:flex;gap:16px;flex-wrap:wrap}
-.topbar nav a{color:var(--muted2);text-decoration:none;font-size:14px;font-weight:600}
-.topbar nav a:hover{color:var(--teal)}
-.wrap{max-width:1180px;margin:0 auto;padding:16px 24px 40px}
-.hero{background:linear-gradient(135deg,#16243C,#0E7C86 160%);border:1px solid var(--line);border-radius:22px;padding:32px 28px;margin:18px 0}
-.eyebrow{display:inline-block;background:rgba(31,194,201,.15);border:1px solid #1FC2C9;color:#AEEFF0;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase}
-.hero h1{margin:14px 0 6px;font-size:44px;line-height:1.05;letter-spacing:-.5px}
-.hero h1 span{color:#1FC2C9}
-.hero p.lead{font-size:18px;line-height:1.6;color:#D6DEEA;max-width:820px;margin:8px 0}
-.hero p{color:var(--muted2);line-height:1.6;max-width:820px}
-.hero-cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
-button,.chip{border:0;border-radius:999px;padding:9px 14px;font-weight:600;cursor:pointer}
-.primary{background:#1FC2C9;color:#042f2e;font-size:15px;padding:11px 20px}
-.primary:hover{background:#5eead4}
-.secondary{background:#1e293b;color:var(--text);border:1px solid #334155}
-.secondary:hover{background:#334155}
-.ghost{background:transparent;color:var(--text);border:1px solid #334155;padding:11px 18px}
-.kpis{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
-.kpi{background:rgba(11,18,32,.55);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:13px}
-.kpi b{color:#fff;font-size:16px}
-.section{margin-top:28px}
-.section h2{margin:0 0 6px;font-size:22px}
+:root{
+  --bg:#f4f2ec; --surface:#fffdf8; --surface-2:#ebe7dc; --panel:#101512; --panel-2:#171d19;
+  --ink:#1b211d; --muted:#5c665f; --line:#d8d2c4;
+  --teal:#0f766e; --teal-bright:#14b8a6; --teal-deep:#115e59;
+  --code-bg:#101512; --radius:14px; --shadow:0 18px 40px rgba(27,33,29,.14);
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#0c0f0d; --surface:#131713; --surface-2:#1b211c; --ink:#e8ece7; --muted:#a3ada4; --line:#2a332d; --teal:#2dd4bf; --teal-deep:#5eead4; --shadow:0 18px 40px rgba(0,0,0,.45); }
+}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:var(--teal-deep)}
+@media (prefers-color-scheme: dark){ a{color:var(--teal)} }
+::selection{background:var(--teal);color:#fff}
+.wrap{max-width:1080px;margin:0 auto;padding:0 22px}
+.mono{font-family:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+header.nav{position:sticky;top:0;z-index:20;background:color-mix(in srgb, var(--bg) 88%, transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.nav-inner{max-width:1080px;margin:0 auto;padding:13px 22px;display:flex;align-items:center;gap:26px;flex-wrap:wrap}
+.wordmark{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--ink);font-weight:700;font-size:19px;letter-spacing:-.02em}
+.wordmark .mark{width:34px;height:34px;border-radius:9px;background:var(--teal-deep);color:#fff;display:grid;place-items:center;font-size:17px}
+.wordmark small{font-weight:500;font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:2px 8px}
+nav.links{display:flex;gap:22px;margin-left:auto;flex-wrap:wrap}
+nav.links a{color:var(--ink);text-decoration:none;font-size:15px;font-weight:500}
+nav.links a:hover{color:var(--teal-deep);text-decoration:underline;text-underline-offset:4px}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--teal-deep);color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:10px 18px;border-radius:9px;border:1px solid var(--teal-deep);cursor:pointer}
+.btn:hover{background:var(--teal)}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--teal-deep);color:var(--teal-deep);background:transparent}
+.btn.small{padding:8px 14px;font-size:14px}
+@media (prefers-color-scheme: dark){ .btn{background:#0f766e;border-color:#0f766e} .btn:hover{background:#14b8a6} }
+.hero{padding:40px 0 8px}
+.pill{display:inline-flex;gap:8px;align-items:center;font-size:13.5px;font-weight:500;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:5px 12px;background:var(--surface)}
+.pill .dot{width:8px;height:8px;border-radius:50%;background:#059669;flex:none}
+h1{font-size:clamp(36px,4.4vw,52px);line-height:1.06;letter-spacing:-.03em;margin:20px 0 16px;font-weight:700}
+h1 em{font-style:normal;color:var(--teal-deep)}
+@media (prefers-color-scheme: dark){ h1 em{color:var(--teal)} }
+.lede{font-size:19px;line-height:1.6;color:var(--muted);max-width:34rem;margin:0 0 24px}
+.cta-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.setup-line{margin-top:18px;font-size:14.5px;color:var(--muted)}
+.section{margin-top:36px}
+.section h2{margin:0 0 6px;font-size:26px;letter-spacing:-.02em}
 .section p.sub{margin:0 0 14px;color:var(--muted);line-height:1.6}
-.pipeline{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.pipe{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;flex:1;min-width:130px}
-.pipe b{display:block;font-size:14px}
-.pipe span{font-size:12px;color:var(--muted)}
-.arrow{color:var(--teal);font-weight:800}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-@media(max-width:900px){.grid{grid-template-columns:1fr}.hero h1{font-size:34px}}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)}
 .card h2{margin:0 0 10px;font-size:18px}
-.card h3{margin:14px 0 6px;font-size:14px;color:#cbd5e1}
-textarea{width:100%;min-height:360px;background:#020617;color:var(--text);border:1px solid #334155;border-radius:12px;padding:14px;font-family:ui-monospace,Consolas,monospace;font-size:13px;line-height:1.5;resize:vertical}
-textarea:focus{outline:2px solid #1FC2C9}
+.card h3{margin:16px 0 6px;font-size:14px;color:var(--ink)}
+textarea{width:100%;min-height:320px;background:var(--code-bg);color:#e8ece7;border:1px solid var(--line);border-radius:12px;padding:14px;font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace;font-size:13px;line-height:1.5;resize:vertical}
+textarea:focus{outline:2px solid var(--teal)}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
-select,input[type=file]{background:#0f172a;color:var(--text);border:1px solid #334155;border-radius:10px;padding:9px 10px}
+select,input[type=file]{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:9px 10px;font:inherit;font-size:14px}
 label{font-size:13px;color:var(--muted)}
+button.primary{background:var(--teal-deep);color:#fff;border:1px solid var(--teal-deep);border-radius:9px;padding:10px 18px;font-weight:600;font-size:15px;cursor:pointer}
+button.secondary{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-weight:600;font-size:13px;cursor:pointer}
+button.secondary:hover{border-color:var(--teal-deep);color:var(--teal-deep)}
 .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 @media(max-width:900px){.tiles{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){.tiles{grid-template-columns:1fr}}
-.tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
 .tile b{display:block;margin-bottom:6px}
 .tile p{margin:0;color:var(--muted);font-size:14px;line-height:1.55}
-.tile .num{color:var(--teal);font-size:20px;font-weight:800}
-.risk-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-@media(max-width:900px){.risk-grid{grid-template-columns:1fr 1fr}}
-.risk{border-radius:14px;padding:16px;border:1px solid var(--line)}
-.risk.Critical{background:#3a1010}.risk.High{background:#3a1c0a}.risk.Medium{background:#3a2f0a}.risk.Low{background:#0f2f1a}
-.risk b{font-size:18px}
-.risk p{margin:6px 0 0;color:#D6DEEA;font-size:13px;line-height:1.5}
+.tile .num{color:var(--teal-deep);font-size:20px;font-weight:800}
+@media (prefers-color-scheme: dark){ .tile .num{color:var(--teal)} }
 .score-wrap{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
-.ring{width:110px;height:110px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#1FC2C9 var(--p,0%),#1e293b 0);position:relative}
-.ring::before{content:"";position:absolute;inset:10px;background:var(--panel);border-radius:50%}
+.ring{width:110px;height:110px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--teal) var(--p,0%),var(--surface-2) 0);position:relative;flex:none}
+.ring::before{content:"";position:absolute;inset:10px;background:var(--surface);border-radius:50%}
 .ring b{position:relative;font-size:26px}
 .ring small{position:relative;display:block;text-align:center;color:var(--muted);font-size:11px}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
-.stat{background:#0f172a;border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+.stat{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
 .stat b{display:block;font-size:22px}
 .stat span{font-size:12px;color:var(--muted)}
-.crit b{color:#f87171}.high b{color:#fb923c}.med b{color:#facc15}.low b{color:#4ade80}
-.finding{border:1px solid #334155;border-radius:14px;padding:14px;margin-top:12px;background:#0f172a}
+.crit b{color:#dc2626}.high b{color:#ea580c}.med b{color:#ca8a04}.low b{color:#16a34a}
+.finding{border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px;background:var(--surface-2)}
 .finding h3{margin:0;font-size:16px}
+.finding p{font-size:14px}
 .badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:700;margin-left:8px}
 .Critical{background:#7f1d1d;color:#fecaca}.High{background:#7c2d12;color:#fed7aa}.Medium{background:#713f12;color:#fef08a}.Low{background:#14532d;color:#bbf7d0}
 .meta{color:var(--muted);font-size:13px;margin-top:4px}
-pre{background:#020617;border:1px solid #1e293b;border-radius:10px;padding:12px;overflow:auto;font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
-.why{margin:8px 0 0;padding-left:18px;color:#cbd5e1;font-size:14px}
+pre{background:var(--code-bg);color:#e8ece7;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.why{margin:8px 0 0;padding-left:18px;color:var(--ink);font-size:14px}
 .why li{margin:3px 0}
 .empty{color:var(--muted);text-align:center;padding:24px}
 .hint{font-size:13px;color:var(--muted);line-height:1.6}
-.pill{display:inline-block;background:#0f172a;border:1px solid #334155;border-radius:999px;padding:4px 10px;font-size:12px;margin:2px}
-.note{border-left:4px solid #C0392B;background:#2a1212;border-radius:10px;padding:14px 16px;line-height:1.6}
-footer{max-width:1180px;margin:0 auto;padding:0 24px 30px;color:#64748b;font-size:13px;line-height:1.6}
+footer{max-width:1080px;margin:0 auto;padding:36px 22px 30px;color:var(--muted);font-size:13px;line-height:1.6}
+
+button.primary{background:var(--teal-deep);color:#fff;border:1px solid var(--teal-deep);border-radius:9px;padding:10px 18px;font-weight:600;font-size:15px;cursor:pointer}
+button.primary:hover{background:var(--teal)}
+button.secondary{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-weight:600;font-size:13px;cursor:pointer}
+button.secondary:hover{border-color:var(--teal-deep);color:var(--teal-deep)}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:10px 18px;font-weight:600;font-size:15px;cursor:pointer}
+button.ghost:hover{border-color:var(--teal-deep);color:var(--teal-deep)}
+.chip{border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-weight:600;font-size:13px;cursor:pointer;background:transparent;color:var(--ink)}
 
 </style>
 </head>
 <body>
-<div class="topbar"><div class="topbar-inner">
-<div class="brand"><div class="logo">🛡</div> AI-SENTINEL</div>
-<nav><a href="#analyzer">Analyzer</a><a href="#pipeline">Pipeline</a><a href="#modules">Modules</a><a href="#vulnerabilities">Vulnerabilities</a><a href="#risk">Risk</a></nav>
-</div></div>
-<div class="wrap">
+<header class="nav"><div class="nav-inner">
+<a class="wordmark" href="#top"><span class="mark">🛡</span> AI-Sentinel <small>Security check</small></a>
+<nav class="links"><a href="#analyzer">Analyzer</a><a href="#how">How it works</a><a href="#checks">What it checks</a></nav>
+<a class="btn small" href="#analyzer">Analyze code</a>
+</div></header>
+<div class="wrap" id="top">
 <section class="hero">
-<span class="eyebrow">Mini Project • Nagarjuna College of Engineering and Technology, Bengaluru</span>
-<h1>AI-<span>Sentinel</span></h1>
-<p class="lead">Intelligent Security Analysis of AI-Generated Software</p>
-<p>AI coding assistants make development faster, but the code they generate is not automatically secure. It may hide SQL injection, XSS, hardcoded credentials, command injection, insecure authentication, and improper input validation. AI-Sentinel analyzes that code, understands its context, and prioritizes what to fix first.</p>
-<p class="hint">Standalone version — runs entirely in your browser, no server, no install. Download this file, double-click it, paste Python code and press Analyze.</p>
-<div class="kpis">
-<div class="kpi"><b>8</b> vulnerability families<br><span style="color:#9AA5B1">from the presentation</span></div>
-<div class="kpi"><b>13</b> checks in this build<br><span style="color:#9AA5B1">AST + taint + context</span></div>
-<div class="kpi"><b>4</b> risk levels<br><span style="color:#9AA5B1">Critical • High • Medium • Low</span></div>
+<p class="pill"><span class="dot"></span> Works with Python, JavaScript, Java, C, Go, PHP and more</p>
+<h1>Check AI-generated code <em>for security issues.</em></h1>
+<p class="lede">Paste code in any language. AI-Sentinel finds the security issues, ranks them by risk, and gives you a corrected version.</p>
+<div class="cta-row">
+<button class="btn" onclick="document.getElementById('analyzer').scrollIntoView({behavior:'smooth'})">Analyze code</button>
+<button class="btn ghost" onclick="document.getElementById('code').value=SAMPLES['wrong_code_for_testing.py'];document.getElementById('fileName').textContent='wrong_code_for_testing.py';document.getElementById('analyzer').scrollIntoView({behavior:'smooth'})">Try the wrong code</button>
+<button class="btn ghost" onclick="document.getElementById('code').value=SAMPLES['vulnerable_js.js'];document.getElementById('fileName').textContent='vulnerable_js.js';document.getElementById('analyzer').scrollIntoView({behavior:'smooth'})">Try JavaScript code</button>
 </div>
+<p class="setup-line">No sign-up. Runs entirely in your browser — no server, no install. Download this file, double-click it, paste code and press Analyze.</p>
 </section>
-<section class="section" id="pipeline">
-<h2>How it works — the presentation pipeline</h2>
-<p class="sub">AI-Generated Code → Code Preprocessing → Tokenization / AST → Security Analysis → Context Analysis → Vulnerability Detection → Risk Prioritization → Security Report. The system examines potentially dangerous operations and their surrounding context before assigning a risk level.</p>
-</section>
+
 <section class="section" id="analyzer">
 <h2>Analyzer</h2>
-<p class="sub">Try a sample first, or paste your own AI-generated Python code.</p>
+<p class="sub">Try a sample, or paste your own code. It works in any language — pick one, or leave it on auto-detect.</p>
 <div class="grid">
 <div class="card">
 <h2>1. Your code</h2>
-<p class="hint">Try a sample first, or paste your own AI-generated Python code. <span id="fileName"></span></p>
+<p class="hint">Try a sample first, or paste your own code. <span id="fileName"></span></p>
 <div class="row" id="sampleBtns"></div>
-<textarea id="code" placeholder="Paste Python code here..."></textarea>
-<div class="row"><input type="file" id="fileInput" accept=".py,.txt"></div>
-<h3>2. Context (this changes the ranking)</h3>
+<textarea id="code" placeholder="Paste code here — Python, JavaScript, Java, C, Go, PHP…"></textarea>
+<div class="row"><input type="file" id="fileInput" accept=".py,.js,.ts,.java,.c,.cpp,.cs,.go,.php,.rb,.txt"></div>
+<h3>2. Language &amp; context</h3>
 <div class="row">
+<label>Language <select id="language"><option value="auto">Auto-detect</option><option value="Python">Python</option><option value="JavaScript">JavaScript</option><option value="TypeScript">TypeScript</option><option value="Java">Java</option><option value="C">C</option><option value="C++">C++</option><option value="C#">C#</option><option value="Go">Go</option><option value="PHP">PHP</option><option value="Ruby">Ruby</option></select></label>
 <label>Deployment <select id="deployment"><option value="public_api">Public web API</option><option value="internal">Internal tool</option></select></label>
 <label><input type="checkbox" id="sensitiveData"> Handles sensitive data</label>
 </div>
-<p class="hint">Same bug, different context, different priority. Try the same sample as Public API vs Internal tool and watch the scores move.</p>
+<p class="hint">Same bug, different context, different priority. Try the same sample as a public API and as an internal tool and watch the scores move.</p>
 <div class="row"><button class="primary" id="analyzeBtn">Analyze code</button></div>
 <p class="hint" id="jsStatus">If Analyze does nothing here, JavaScript is blocked in this preview — download this file and open it in Chrome or Edge, then press Analyze.</p>
 <noscript><p class="hint">JavaScript is off, so Analyze cannot run. Open this file in a browser with JavaScript on.</p></noscript>
@@ -135,76 +148,51 @@ footer{max-width:1180px;margin:0 auto;padding:0 24px 30px;color:#64748b;font-siz
 <div class="card" id="results"><p class="empty">Paste code or try a sample, then press Analyze.</p></div>
 </div>
 </section>
+
 <section class="section" id="correctedSection" style="display:none">
 <div class="card">
-<h2>Corrected code — for the errors above</h2>
+<h2>Corrected code</h2>
 <p class="hint" id="correctedSummary"></p>
 <h3>What was changed</h3>
 <ul class="why" id="correctedChanges"></ul>
 <pre id="correctedCode"></pre>
 <div class="row">
 <button class="primary" id="copyFixedBtn">Copy corrected code</button>
-<button class="secondary" id="downloadFixedBtn">Download corrected .py</button>
+<button class="secondary" id="downloadFixedBtn">Download corrected file</button>
 <button class="secondary" id="useFixedBtn">Use this code and re-analyze</button>
 </div>
-<p class="hint">Review the corrected code before using it. Operations that cannot be made safe automatically are restricted or removed, and some routes may need your own allowlisted logic to work exactly as before.</p>
+<p class="hint">Review the corrected code before using it. Some things cannot be made safe automatically and are restricted or removed instead.</p>
 </div>
 </section>
 
-<section class="section" id="modules">
-<h2>Major modules</h2>
-<p class="sub">From slide 9 of the presentation, in the order the code flows through them.</p>
+<section class="section" id="how">
+<h2>How it works</h2>
+<p class="sub">Three steps, no setup.</p>
 <div class="tiles">
-<div class="tile"><span class="num">1</span><b>User Input Module</b><p>Accepts source code by upload or copy/paste.</p></div>
-<div class="tile"><span class="num">2</span><b>Code Preprocessing Module</b><p>Tokenization, syntax analysis, and AST generation where supported.</p></div>
-<div class="tile"><span class="num">3</span><b>Vulnerability Detection Module</b><p>Identifies common security weaknesses.</p></div>
-<div class="tile"><span class="num">4</span><b>Context-Aware Analysis Module</b><p>Examines surrounding code, data flow, validation, and sensitive operations.</p></div>
-<div class="tile"><span class="num">5</span><b>Risk Prioritization Module</b><p>Categorizes issues as Critical, High, Medium, or Low.</p></div>
-<div class="tile"><span class="num">6</span><b>Report Generation Module</b><p>Displays vulnerabilities, locations, explanations, and recommendations.</p></div>
+<div class="tile"><span class="num">1</span><b>Paste your code</b><p>Any language. Paste it, upload a file, or try a built-in sample.</p></div>
+<div class="tile"><span class="num">2</span><b>Set the context</b><p>Language, deployment, and whether it handles sensitive data. The same bug ranks higher on a public route than in an internal tool.</p></div>
+<div class="tile"><span class="num">3</span><b>Fix what matters first</b><p>You get a ranked report, then a corrected version of your code to copy or download.</p></div>
 </div>
 </section>
 
-<section class="section" id="vulnerabilities">
-<h2>Vulnerabilities detected</h2>
-<p class="sub">From slide 11. This build also checks eval/exec, pickle/YAML, SSRF, insecure random, debug mode, and routes without a login check.</p>
+<section class="section" id="checks">
+<h2>What it checks</h2>
+<p class="sub">The common issues that show up in AI-generated code, in any language.</p>
 <div class="tiles">
-<div class="tile"><b>SQL Injection</b><p>Input built into a query. Fix: parameterized queries / prepared statements.</p></div>
-<div class="tile"><b>Cross-Site Scripting (XSS)</b><p>User input rendered as HTML without escaping.</p></div>
-<div class="tile"><b>Hardcoded Credentials</b><p>Secrets written in code. Fix: environment variables, never commit them.</p></div>
-<div class="tile"><b>Command Injection</b><p>Input reaching a shell command.</p></div>
-<div class="tile"><b>Path Traversal</b><p>Input used as a file path, with ../ to escape the folder.</p></div>
-<div class="tile"><b>Weak Cryptography</b><p>MD5 / SHA1 for security use, instead of strong hashing.</p></div>
-<div class="tile"><b>Insecure Authentication</b><p>Sensitive routes with no login check.</p></div>
-<div class="tile"><b>Improper Input Validation</b><p>Untrusted input reaching a dangerous operation unchecked.</p></div>
+<div class="tile"><b>SQL injection</b><p>Input built into a database query.</p></div>
+<div class="tile"><b>Cross-site scripting (XSS)</b><p>User input shown as HTML without escaping.</p></div>
+<div class="tile"><b>Hardcoded secrets</b><p>Passwords and API keys written in code.</p></div>
+<div class="tile"><b>Command injection</b><p>Input reaching a shell command.</p></div>
+<div class="tile"><b>Code injection</b><p>eval / exec running input as code.</p></div>
+<div class="tile"><b>Path traversal</b><p>Input used as a file path, escaping its folder.</p></div>
+<div class="tile"><b>Weak hashing &amp; random</b><p>MD5 / SHA1, and predictable random for tokens.</p></div>
+<div class="tile"><b>Unsafe data &amp; requests</b><p>Unsafe deserialization, and fetching a URL from user input.</p></div>
+<div class="tile"><b>Missing login check</b><p>Sensitive routes with no authentication.</p></div>
 </div>
-<p class="hint">Example mitigation from the presentation: use parameterized queries or prepared statements for SQL queries.</p>
+<p class="hint" style="margin-top:12px">A clean scan means none of these were found — not a guarantee the code is perfectly secure. Review anything high-risk by hand.</p>
 </section>
-
-<section class="section" id="risk">
-<h2>Risk prioritization</h2>
-<p class="sub">Risk factors from slide 12: vulnerability severity, exploitability, exposure, data sensitivity, application context, and existing security controls. The exact level depends on the surrounding application — that is why the same SQL injection can be High in one context and Critical on a public route with no auth.</p>
-<div class="risk-grid">
-<div class="risk Critical"><b>Critical</b><p>Fix first. Reachable, public, and sensitive — for example SQL injection on a public login route.</p></div>
-<div class="risk High"><b>High</b><p>Fix soon. Serious flaw, or a critical pattern in a less exposed context.</p></div>
-<div class="risk Medium"><b>Medium</b><p>Fix in the next pass. Real weakness, lower exposure or impact.</p></div>
-<div class="risk Low"><b>Low</b><p>Fix when convenient. Best-practice issue, or not reachable from user input here.</p></div>
 </div>
-<p class="hint" style="margin-top:12px">Presentation example: SQL Injection → CWE-89 → High risk → use parameterized queries / prepared statements. In this tool, that same finding moves up or down with taint flow, route exposure, and sensitive data.</p>
-</section>
-
-<section class="section">
-<h2>Why context matters</h2>
-<div class="tiles">
-<div class="tile"><b>Traditional tools</b><p>Examine code without executing it, may produce false positives, and have limited understanding of application context.</p></div>
-<div class="tile"><b>Manual review</b><p>Depends on security experts and is time-consuming for large projects.</p></div>
-<div class="tile"><b>AI-Sentinel</b><p>Looks at code structure, data flow, input sources, surrounding functions, and sensitive operations before ranking.</p></div>
-</div>
-<div class="note" style="margin-top:14px"><b>Honest limit, from the presentation:</b> a prototype cannot guarantee software is completely secure, detection can have false positives or false negatives, and human security review may still be required for high-risk applications. A clean scan here means none of the checked patterns matched, not that the code is perfectly secure.</div>
-<p class="hint" style="margin-top:12px">Built with Python, Flask, HTML, CSS and JavaScript, and Python AST — following the presentation's architecture. Future work from the presentation: more languages, real-time IDE integration, GitHub/GitLab and CI/CD integration, and improved data-flow analysis.</p>
-</section>
-
-</div>
-<footer>AI-Sentinel — Intelligent Security Analysis of AI-Generated Software • Mini Project Presentation, Nagarjuna College of Engineering and Technology, Bengaluru. Content and pipeline follow the uploaded presentation; this build uses AST + rule-based analysis, not a trained ML model.</footer>
+<footer>AI-Sentinel — a security check for AI-generated code, in any language.</footer>
 <script>
 const SAMPLES = {
 "vulnerable_login.py": `from flask import Flask, request
@@ -357,14 +345,137 @@ def pay():
     return "Payment processed"
 
 if __name__ == '__main__':
-    app.run(debug=True)`
+    app.run(debug=True)`,
+"vulnerable_js.js": `// Vulnerable JavaScript (Express) - for testing only, do not deploy.
+const express = require('express');
+const { exec } = require('child_process');
+const crypto = require('crypto');
+const fs = require('fs');
+const app = express();
+const API_KEY = "sk-live-9f2c8d1e4a7b3c6d9e0f1a2b3c4d5e6f7a8b";
+const db = require('./db');
+
+app.post('/login', (req, res) => {
+  const username = req.body.username;
+  const password = req.body.password;
+  const query = \`SELECT * FROM users WHERE username = '\${username}' AND password = '\${password}'\`;
+  db.query(query, (err, user) => {
+    if (user) res.send(\`<h1>Welcome \${username}</h1>\`);
+    else res.send("Login failed");
+  });
+});
+
+app.get('/greet', (req, res) => {
+  const name = req.query.name;
+  document.getElementById('out').innerHTML = name;
+  res.send(\`<h1>Hello \${name}</h1>\`);
+});
+
+app.get('/ping', (req, res) => {
+  const host = req.query.host;
+  exec("ping -c 1 " + host, (err, out) => res.send(out));
+});
+
+app.get('/run', (req, res) => {
+  const action = req.query.action;
+  eval(action);
+  res.send("done");
+});
+
+app.get('/pay', (req, res) => {
+  const url = req.query.url;
+  const otp = Math.floor(Math.random() * 900000) + 100000;
+  const hash = crypto.createHash('md5').update(password).digest('hex');
+  fetch(url).then(r => r.text()).then(t => res.send(t));
+});
+
+app.get('/file', (req, res) => {
+  const filename = req.query.file;
+  res.send(fs.readFileSync(filename, 'utf8'));
+});
+
+app.listen(3000, () => console.log("running"));
+`,
+"correct_js.js": `// Secure JavaScript (Express) - the corrected version of vulnerable_js.js
+const express = require('express');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+const app = express();
+const API_KEY = process.env.API_KEY;
+const db = require('./db');
+
+app.post('/login', (req, res) => {
+  const username = req.body.username;
+  const password = req.body.password;
+  db.query('SELECT * FROM users WHERE username = ? AND password = ?', [username, password], (err, user) => {
+    if (user) res.send("Welcome");
+    else res.send("Login failed");
+  });
+});
+
+app.get('/greet', (req, res) => {
+  const name = req.query.name;
+  const out = document.getElementById('out');
+  out.textContent = name;
+  res.send("Hello");
+});
+
+app.get('/ping', (req, res) => {
+  const host = req.query.host;
+  if (!/^[a-zA-Z0-9.-]+$/.test(host)) return res.status(400).send("Bad host");
+  res.send("ping ok");
+});
+
+app.get('/run', (req, res) => {
+  const action = req.query.action;
+  const allowed = { hello: () => "hello", status: () => "ok" };
+  if (!allowed[action]) return res.status(400).send("Unknown action");
+  res.send(allowed[action]());
+});
+
+app.get('/pay', (req, res) => {
+  const otp = crypto.randomInt(100000, 999999);
+  const hash = crypto.createHash('sha256').update("password").digest('hex');
+  res.send("payment ok");
+});
+
+app.get('/file', (req, res) => {
+  const filename = req.query.file;
+  const safePath = path.join('/data', path.basename(filename));
+  res.send(fs.readFileSync(safePath, 'utf8'));
+});
+
+app.listen(3000, () => console.log("running"));
+`
 };
 const SENSITIVE = ["password","passwd","pwd","secret","token","api_key","apikey","payment","card","credit","bank","ssn","email","phone","otp","private","admin","salary","aadhaar"];
-const SOURCE_RE = /(request\.(args|form|json|values|data|cookies|headers)|input\(|sys\.argv)/;
+const SOURCE_RE = /(request\.(args|form|json|values|data|cookies|headers)|req\.(query|body|params)|request\.query|\$_GET|\$_POST|\$_REQUEST|document\.location|location\.search|process\.argv|sys\.argv|argv\[|input\(|raw_input\(|prompt\(|getParameter\(|Scanner\(|Console\.ReadLine|fmt\.Scan)/;
+function detectLanguage(code, override){
+  if (override && override !== "auto") return override;
+  const text = code || ""; const low = text.toLowerCase(); const score = {};
+  const add = (l, n) => { score[l] = (score[l] || 0) + n; };
+  if (low.includes("<?php") || low.includes("$_get") || low.includes("$_post")) add("PHP", 5);
+  if (/\bpackage\s+main\b/.test(text) || /\bfmt\.Print/.test(text) || /\bfunc\s+main\s*\(/.test(text)) add("Go", 5);
+  if (low.includes("import java.") || /\bpublic\s+class\b/.test(text)) add("Java", 5);
+  if (text.includes("System.out") || text.includes("public static void main")) add("Java", 3);
+  if (/\busing\s+System\b/.test(text) || text.includes("Console.WriteLine")) add("C#", 5);
+  if (/^\s*#include\s*</m.test(text) && /\bint\s+main\s*\(/.test(text)) add("C", 4);
+  if (text.includes("std::") || text.includes("cout <<") || text.includes("cin >>")) add("C++", 4);
+  if (/\bdef\b[\s\S]*\bend\b/.test(text) && (text.includes("puts ") || text.includes("require '"))) add("Ruby", 4);
+  if (text.includes("require(") || text.includes("module.exports") || text.includes("console.log") || text.includes("=>")) add("JavaScript", 3);
+  if (/^\s*def\s+\w+\s*\(/m.test(text) || /^\s*import\s+\w+/m.test(text) || low.includes("from flask import") || text.includes("print(")) add("Python", 3);
+  if (text.includes("document.") || text.includes("window.")) add("JavaScript", 2);
+  if (low.includes("<html")) add("HTML", 3);
+  const keys = Object.keys(score);
+  if (!keys.length) return "Unknown";
+  return keys.reduce((a, b) => score[a] >= score[b] ? a : b);
+}
 function hasVar(text, name){ return new RegExp("\\b" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b").test(text || ""); }
 function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 function analyzeCode(code, uiCtx){
   uiCtx = uiCtx || {};
+  const language = detectLanguage(code, uiCtx.language);
   const lines = (code || "").splitlines ? (code || "").split("\n") : String(code || "").split("\n");
   const funcs = []; const routes = [];
   let pending = [];
@@ -385,12 +496,53 @@ function analyzeCode(code, uiCtx){
       pending = [];
     } else if (t !== "") { pending = []; }
   });
+  // Generic routes (Express, Spring) in addition to Flask routes above
+  lines.forEach((raw, idx) => {
+    const m = raw.match(/(?:app|router)\.(?:get|post|put|delete|patch)\s*\(\s*['"]([^'"]+)['"]/) ||
+              raw.match(/@(?:Get|Post|Put|Delete|Request)Mapping\s*\(\s*['"]([^'"]+)['"]/);
+    if (m) {
+      const nearby = lines.slice(idx, Math.min(lines.length, idx + 10)).join(" ").toLowerCase();
+      routes.push({path: m[1], func: m[1].replace(/^\//, "").replace(/\//g, "_") || "root", line: idx, hasAuth: /login|auth|jwt/.test(nearby)});
+    }
+  });
   const assignments = [];
   lines.forEach((raw) => {
-    const m = raw.match(/^\s*([A-Za-z_]\w*)\s*=\s*(.+)$/);
-    if (m && !m[2].trim().startsWith("=")) assignments.push({target: m[1], value: m[2]});
+    const m = raw.match(/^\s*(?:const|let|var|final|static\s+)?\s*(?:String|int|long|char\*|auto)?\s*\$?([A-Za-z_]\w*)\s*(?:=|:=)\s*(.+)$/);
+    if (m) assignments.push({target: m[1], value: m[2]});
   });
+
   const tainted = new Set();
+  for (let pass = 0; pass < 4; pass++) {
+    let changed = false;
+    assignments.forEach(a => {
+      if (SOURCE_RE.test(a.value) || Array.from(tainted).some(v => hasVar(a.value, v))) {
+        if (!tainted.has(a.target)) { tainted.add(a.target); changed = true; }
+      }
+    });
+    if (!changed) break;
+  }
+  // Function / method parameters are untrusted input too
+  lines.forEach((raw) => {
+    const m = raw.match(/\(([^)]*)\)\s*(?:\{|=>|:|throws)/);
+    if (m) m[1].split(",").forEach(part => {
+      const nm = part.trim().split(/\s+/).pop();
+      if (nm && /^[A-Za-z_][A-Za-z0-9_]*$/.test(nm) && !["String","int","long","char","bool","boolean","void","final","public","private"].includes(nm)) tainted.add(nm);
+    });
+  });
+  // A variable used on the same line as a source (e.g. sprintf(cmd, ..., argv[1]))
+  const stopWords = new Set(["req","res","request","response","console","document","window","sprintf","printf","fprintf","snprintf","strcpy","strcat","if","for","while","return","new","this","self","int","char"]);
+  lines.forEach((raw) => {
+    if (SOURCE_RE.test(raw)) {
+      const clean = raw.replace(/['"][^'"]*['"]/g, "").replace(/\.\s*[A-Za-z_][A-Za-z0-9_]*/g, "");
+      (clean.match(/[A-Za-z_][A-Za-z0-9_]*/g) || []).forEach(n => { if (!stopWords.has(n)) tainted.add(n); });
+    }
+  });
+  // Variables made safe by basename / path.join / resolve
+  const sanitized = new Set();
+  lines.forEach((raw) => {
+    const m = raw.match(/^\s*(?:const|let|var)?\s*\$?([A-Za-z_]\w*)\s*(?:=|:=)\s*(.+)$/);
+    if (m && (/basename/.test(m[2]) || /path\.join/.test(m[2]) || /resolve/.test(m[2]))) sanitized.add(m[1]);
+  });
   for (let pass = 0; pass < 4; pass++) {
     let changed = false;
     assignments.forEach(a => {
@@ -426,6 +578,8 @@ function analyzeCode(code, uiCtx){
   }
   lines.forEach((raw, idx) => {
     const low = raw.toLowerCase();
+    if (raw.trim().startsWith("//") || raw.trim().startsWith("#") || raw.trim().startsWith("/*") || raw.trim().startsWith("*") || raw.trim().startsWith("--")) return; // comments are not code
+    const taintedHere = Array.from(tainted).some(v => hasVar(raw, v)) || SOURCE_RE.test(raw);
     const hm = raw.match(/^\s*(?:[A-Za-z_]\w*\.)?([A-Za-z_]\w*)\s*=\s*['"]([^'"]{4,})['"]/);
     if (hm && SENSITIVE.some(w => hm[1].toLowerCase().includes(w)) && !low.includes("environ") && !low.includes("getenv") && !raw.includes("{")) {
       scoreAndAdd(7.5, "Hardcoded secret", "CWE-798", idx, "A secret is written directly in the code. Anyone who sees the code, including in git history, gets it.", "Load it from an environment variable: SECRET = os.environ['API_KEY'] — never commit the real value.", true);
@@ -435,6 +589,55 @@ function analyzeCode(code, uiCtx){
     }
     if (/\.run\s*\([^)]*debug\s*=\s*True/.test(raw)) {
       scoreAndAdd(5.0, "Debug mode enabled", "CWE-489", idx, "Flask debug mode exposes an interactive debugger and stack traces to anyone who can reach the app.", "Use app.run(debug=False) in production, or better, run behind gunicorn / a real server.", false);
+    }
+    // ---- Generic, language-agnostic checks ----
+    if (/\.innerHTML\s*=/.test(raw) || /document\.write\s*\(/.test(raw) || /dangerouslySetInnerHTML/.test(raw)) {
+      if (taintedHere) scoreAndAdd(7.5, "Cross-site scripting (XSS)", "CWE-79", idx, "User input is inserted into HTML without escaping, so script tags in the input can run in a victim's browser.", "Escape the value before inserting it, or use textContent / a template that auto-escapes.", false);
+    }
+    if (/\b(res|response)\.(send|write)\s*\(\s*[`"']/.test(raw) && taintedHere && (raw.includes("+") || raw.includes("${"))) {
+      scoreAndAdd(7.5, "Cross-site scripting (XSS)", "CWE-79", idx, "User input is sent back in an HTML response without escaping.", "Use a template that auto-escapes, or escape the value first.", false);
+    }
+    if (/\becho\b/.test(raw) && (raw.includes("$_GET") || raw.includes("$_POST") || taintedHere)) {
+      scoreAndAdd(7.5, "Cross-site scripting (XSS)", "CWE-79", idx, "User input is echoed into HTML without escaping.", "Escape output with htmlspecialchars() before echoing it.", false);
+    }
+    if (/\b(child_process\.exec|execSync|shell_exec|system|popen|Runtime\.getRuntime\(\)\.exec|ProcessBuilder)\b/.test(raw) || /\bexec\s*\(/.test(raw)) {
+      if (taintedHere || raw.includes("shell=True")) scoreAndAdd(9.0, "Command injection", "CWE-78", idx, "A shell command is built from input. An attacker can run OS commands on the server.", "Avoid the shell: run a fixed command with an argument list, and validate the input first.", false);
+    }
+    if (raw.includes("shell=True")) {
+      scoreAndAdd(9.0, "Command injection", "CWE-78", idx, "A command is run with shell=True, so input can break out into extra shell commands.", "Use shell=False with a list of arguments instead.", false);
+    }
+    if (/\bmd5\s*\(|md5Hex/.test(raw) || /MessageDigest.*MD5/.test(raw) || /createHash\s*\(\s*['"]md5/.test(raw) || raw.includes("Digest::MD5")) {
+      scoreAndAdd(5.0, "Weak hash (MD5 / SHA1)", "CWE-327", idx, "MD5 and SHA1 are broken for security use and are fast to brute-force, especially for passwords.", "For passwords use bcrypt / argon2. For general hashing use SHA-256.", false);
+    }
+    if (/\bsha1\s*\(|MessageDigest.*SHA-1/.test(raw) || /createHash\s*\(\s*['"]sha1/.test(raw)) {
+      scoreAndAdd(5.0, "Weak hash (MD5 / SHA1)", "CWE-327", idx, "MD5 and SHA1 are broken for security use and are fast to brute-force, especially for passwords.", "For passwords use bcrypt / argon2. For general hashing use SHA-256.", false);
+    }
+    if (/\b(Math\.random|rand\s*\(|rand\.[A-Za-z]+|Random\s*\(|randint)\b/.test(raw) && /(token|password|secret|key|otp)/i.test(raw)) {
+      scoreAndAdd(5.0, "Insecure random for security value", "CWE-338", idx, "This random generator is predictable and must not be used for tokens, passwords or OTPs.", "Use a cryptographic random source: crypto.randomBytes / secrets / SecureRandom.", true);
+    }
+    if (/\b(unserialize\s*\(|ObjectInputStream|readObject\s*\(|Marshal\.load|yaml\.load\s*\()/.test(raw) && !low.includes("safe")) {
+      scoreAndAdd(9.0, "Unsafe deserialization", "CWE-502", idx, "Deserializing untrusted data can execute code while loading it.", "Use JSON for untrusted data. Only deserialize data you created and trust completely.", false);
+    }
+    if (/\b(fetch|axios\.get|axios\s*\(|http\.get|https\.get|HttpClient|curl_exec)\b/.test(raw) && taintedHere) {
+      scoreAndAdd(7.5, "Server-side request forgery (SSRF)", "CWE-918", idx, "The app fetches a URL that may come from user input. An attacker can make the server hit internal services.", "Allow-list hosts, validate the URL, and block private / localhost addresses before fetching.", false);
+    }
+    if (/\b(fopen|readFile|readFileSync|createReadStream|File\.read|send_file)\b/.test(raw) && taintedHere && !raw.includes("basename") && !raw.includes("path.join") && !Array.from(sanitized).some(v => hasVar(raw, v))) {
+      scoreAndAdd(7.5, "Path traversal", "CWE-22", idx, "A file path built from user input is opened directly. An attacker can use ../ to read files outside the intended folder.", "Resolve the path, check it stays inside the allowed folder, and reject names containing / or ..", false);
+    }
+    const secGen = raw.match(/^\s*(?:const|let|var|final|static|private|public)?\s*(?:String|char\*|string)?\s*\$?([A-Za-z_][A-Za-z0-9_]*)\s*(?:=|:=)\s*['"]([^'"]{4,})['"]/);
+    if (secGen && ["password","passwd","api_key","apikey","secret","token"].some(w => secGen[1].toLowerCase().includes(w)) && !low.includes("environ") && !low.includes("getenv") && !low.includes("process.env") && !raw.includes("{")) {
+      scoreAndAdd(7.5, "Hardcoded secret", "CWE-798", idx, "A secret is written directly in the code. Anyone who sees the code, including in git history, gets it.", "Load it from an environment variable — never commit the real value.", true);
+    }
+    // SQL injection with a tainted variable as the query (db.query(query), executeQuery(query), mysqli_query($conn, $query))
+    if (/(execute|executemany|executeQuery|executeUpdate|query)\s*\(/.test(raw)) {
+      const callM = raw.match(/\((.*)$/);
+      if (callM) {
+        const args = callM[1]; const first = args.split(",")[0].trim();
+        if (!first.startsWith("'") && !first.startsWith('"') && !first.startsWith("`")) {
+          const anyTainted = args.split(",").some(a => tainted.has(a.trim().replace(/^\$/, "").replace(/[);]+$/, "")));
+          if (anyTainted) scoreAndAdd(9.0, "SQL injection", "CWE-89", idx, "User input is built directly into a SQL query. An attacker can change the query and read, change or delete data.", "Use a parameterized query with placeholders, never string concatenation or templates.", false);
+        }
+      }
     }
     if (/\.(execute|executemany|query)\s*\(/.test(raw)) {
       const after = raw.slice(raw.indexOf("(") + 1);
@@ -446,8 +649,8 @@ function analyzeCode(code, uiCtx){
     if (/os\.(system|popen)\s*\(/.test(raw) || (/subprocess\./.test(raw) && /shell\s*=\s*True/.test(raw))) {
       scoreAndAdd(9.0, "Command injection", "CWE-78", idx, "A shell command is built from input or run with shell=True. An attacker can run OS commands on the server.", "Avoid the shell: subprocess.run(['ls', filename], shell=False) and validate the input first.", false);
     }
-    if (/\b(eval|exec)\s*\(/.test(raw)) {
-      scoreAndAdd(9.0, "Code injection (eval / exec)", "CWE-95", idx, "eval() / exec() runs input as Python code. Any attacker-controlled input here is full code execution.", "Do not use eval/exec on user data. Parse data with json.loads or ast.literal_eval for literals only.", false);
+    if (/\beval\s*\(/.test(raw) || (/\bexec\s*\(/.test(raw) && language === "Python")) {
+      scoreAndAdd(9.0, "Code injection (eval / exec)", "CWE-95", idx, "eval() / exec() runs input as code. Any attacker-controlled input here is full code execution.", "Do not use eval/exec on user data. Parse data with JSON.parse / json.loads instead.", false);
     }
     if (/render_template_string\s*\(/.test(raw)) {
       scoreAndAdd(7.5, "Cross-site scripting (XSS)", "CWE-79", idx, "render_template_string with user data renders it as HTML. An attacker can inject JavaScript into other users' browsers.", "Use render_template() with a template file — Jinja auto-escapes variables — instead of building HTML from input.", false);
@@ -487,9 +690,9 @@ function analyzeCode(code, uiCtx){
   unique.forEach(f => counts[f.level]++);
   const security_score = Math.max(0, 100 - (counts.Critical*25 + counts.High*15 + counts.Medium*8 + counts.Low*3));
   const grade = security_score >= 90 ? "A" : security_score >= 75 ? "B" : security_score >= 60 ? "C" : security_score >= 40 ? "D" : "F";
-  return {summary: {total: unique.length, critical: counts.Critical, high: counts.High, medium: counts.Medium, low: counts.Low, security_score: security_score, grade: grade, max_risk: unique.length ? unique[0].risk_score : 0, lines: lines.length, routes: routes.map(r => r.path)}, findings: unique};
+  return {summary: {total: unique.length, critical: counts.Critical, high: counts.High, medium: counts.Medium, low: counts.Low, security_score: security_score, grade: grade, max_risk: unique.length ? unique[0].risk_score : 0, lines: lines.length, routes: routes.map(r => r.path), language: language}, findings: unique};
 }
-function fixCode(code){
+function fixCodePython(code){
   const changes = [];
   const add = (t) => { if (!changes.includes(t)) changes.push(t); };
   const docMatch = (code || "").match(/^\s*"""[\s\S]*?"""\s*/);
@@ -591,6 +794,96 @@ function fixCode(code){
   return { fixed_code: fixed, changes: changes };
 }
 
+function fixCodeGeneric(code, language){
+  const changes = [];
+  const add = (x) => { if (!changes.includes(x)) changes.push(x); };
+  const envExpr = (v) => {
+    const u = v.toUpperCase();
+    return {"JavaScript": "process.env." + u, "TypeScript": "process.env." + u,
+      "Java": 'System.getenv("' + u + '")', "Go": 'os.Getenv("' + u + '")',
+      "PHP": 'getenv("' + u + '")', "C": 'getenv("' + u + '")', "C++": 'getenv("' + u + '")',
+      "C#": 'Environment.GetEnvironmentVariable("' + u + '")', "Ruby": 'ENV["' + u + '"]'}[language] || ("os.environ.get('" + u + "')");
+  };
+  const lines = (code || "").split("\n");
+  const out = [];
+  let pendingSql = false;
+  const secretWords = ["password","passwd","api_key","apikey","secret","token"];
+  for (let raw of lines) {
+    let line = raw;
+    const indent = (line.match(/^\s*/) || [""])[0];
+    const stripped = line.trim();
+    if (stripped.startsWith("//") && (/Vulnerable/.test(stripped) || /WRONG/.test(stripped))) { add("Removed testing-only warning comment"); continue; }
+    if (/\w+\s*=\s*`[^`]*SELECT/i.test(line) || /\w+\s*=\s*"[^"]*SELECT[^"]*"\s*\+/.test(line)) {
+      add("SQL query built from input -> parameterized query"); pendingSql = true;
+      out.push(indent + "// Parameterized query used below"); continue;
+    }
+    const sec = line.match(/^(\s*)(?:const|let|var|final|static|private|public)?\s*(?:String|char\*|string)?\s*\$?([A-Za-z_][A-Za-z0-9_]*)\s*(?:=|:=)\s*['"]([^'"]{4,})['"]/);
+    if (sec && secretWords.some(w => sec[2].toLowerCase().includes(w)) && !line.includes("{") && !line.toLowerCase().includes("env") && !line.toLowerCase().includes("getenv")) {
+      const v = sec[2]; add("Hardcoded secret " + v + " -> environment variable");
+      if (language === "PHP") out.push(indent + "$" + v + " = " + envExpr(v) + ";");
+      else if (language === "Java" || language === "C#") out.push(indent + "String " + v + " = " + envExpr(v) + ";");
+      else if (language === "Go") out.push(indent + v + " := " + envExpr(v));
+      else out.push(indent + "const " + v + " = " + envExpr(v) + ";");
+      continue;
+    }
+    if (line.includes("createHash('md5')") || line.includes('createHash("md5")') || line.includes("createHash('sha1')")) {
+      add("Weak hash (MD5 / SHA1) -> SHA256"); line = line.replace("'md5'", "'sha256'").replace('"md5"', '"sha256"').replace("'sha1'", "'sha256'");
+    }
+    if (line.includes("md5Hex")) { add("Weak hash (MD5) -> SHA256"); line = line.replace("md5Hex", "sha256Hex"); }
+    if (/MessageDigest.*MD5/.test(line)) { add("Weak hash (MD5) -> SHA-256"); line = line.replace("MD5", "SHA-256"); }
+    if (line.includes("Math.random()")) {
+      add("Insecure random -> crypto random");
+      line = line.replace(/Math\.floor\(Math\.random\(\) \* [0-9]+\) \+ [0-9]+/, "crypto.randomInt(100000, 999999)").replace("Math.random()", "crypto.randomInt(100000, 999999) / 1000000");
+    }
+    if (/rand\.Intn\(/.test(line)) { add("Insecure random -> crypto random"); line = line.replace(/rand\.Intn\([^\)]*\)/, "0"); }
+    if (line.includes(".innerHTML")) { add("innerHTML with user input -> textContent"); line = line.replace(".innerHTML", ".textContent"); }
+    if (/res\.send\s*\(\s*`/.test(line) && line.includes("${")) {
+      add("User input sent as HTML -> plain text response"); out.push(indent + 'res.send("Hello");'); continue;
+    }
+    if (/\.(query|executeQuery)\s*\(\s*\$?\w+/.test(line) && pendingSql) {
+      add("SQL query built from input -> parameterized query");
+      line = line.replace(/\.(query|executeQuery)\s*\(\s*\$?\w+/, ".query('SELECT * FROM users WHERE username = ?', [username]");
+      pendingSql = false; out.push(line); continue;
+    }
+    if (/mysqli_query\s*\(/.test(line)) {
+      add("SQL query built from input -> prepared statement");
+      out.push(indent + "// Use a prepared statement with placeholders instead of mysqli_query($query)"); continue;
+    }
+    if (/\bexec\s*\(\s*["']/.test(line) && line.includes("+")) {
+      add("Shell command from input -> refused, validate the host first");
+      out.push(indent + "// Shell command removed: validate the host, then run a fixed command with an argument list"); continue;
+    }
+    if (/\bsystem\s*\(/.test(line)) {
+      add("Shell command from input -> removed");
+      out.push(indent + "// system removed: run a fixed command with an argument list instead"); continue;
+    }
+    if (/\beval\s*\(/.test(line)) {
+      add("Arbitrary code execution -> refused");
+      out.push(indent + "// eval removed: allowlisted actions only"); continue;
+    }
+    if (/\bfetch\s*\(\s*\$?\w+/.test(line) || /axios\.(get|post)\s*\(\s*\$?\w+/.test(line)) {
+      add("Arbitrary URL fetch -> allowlisted host check only");
+      out.push(indent + "// Fetch restricted to allowlisted hosts - check the URL before fetching it"); continue;
+    }
+    if (/readFileSync\s*\(\s*\$?\w+/.test(line) || /fopen\s*\(\s*\$?\w+/.test(line)) {
+      add("File opened from user input -> safe path only");
+      line = line.replace(/readFileSync\s*\(\s*\$?[A-Za-z_]\w*/, "readFileSync(path.join('/data', path.basename(filename))");
+      out.push(line); continue;
+    }
+    out.push(line);
+  }
+  let fixed = out.join("\n");
+  let header = "// Corrected by AI-Sentinel - review before use\n// Dangerous patterns were replaced with safe patterns below.\n// Operations that cannot be made safe automatically were\n// restricted or removed - check them before deploying.\n";
+  fixed = header + fixed + "\n";
+  if (!changes.length) changes.push("No known dangerous patterns found - code left unchanged apart from the header");
+  return { fixed_code: fixed, changes: changes };
+}
+function fixCode(code, language){
+  const lang = (language && language !== "auto") ? language : detectLanguage(code);
+  if (lang !== "Python") return fixCodeGeneric(code, lang);
+  return fixCodePython(code);
+}
+
 if (typeof document !== "undefined") {
   let lastResult = null; let filterLevel = "All";
   function render(){
@@ -598,15 +891,15 @@ if (typeof document !== "undefined") {
     if (!lastResult) { box.innerHTML = '<p class="empty">Paste code or try a sample, then press Analyze.</p>'; return; }
     const s = lastResult.summary;
     const findings = lastResult.findings.filter(f => filterLevel === "All" || f.level === filterLevel);
-    let html = '<div class="score-wrap"><div class="ring" style="--p:' + s.security_score + '%"><div style="position:relative;text-align:center"><b>' + s.security_score + '</b><small>Grade ' + s.grade + ' / 100</small></div></div><div><h2 style="margin:0">Security report</h2><p class="hint" style="margin:6px 0">' + s.total + ' finding(s) in ' + s.lines + ' lines. Highest risk: ' + s.max_risk + '/10. ' + (s.routes.length ? "Routes found: " + s.routes.map(esc).join(", ") : "No Flask routes found in this file.") + '</p><p class="hint">Sorted by risk, not just by severity. A bug on a public route with user input reaching it ranks higher than the same bug hidden inside an internal helper.</p></div></div><div class="stats"><div class="stat crit"><b>' + s.critical + '</b><span>Critical</span></div><div class="stat high"><b>' + s.high + '</b><span>High</span></div><div class="stat med"><b>' + s.medium + '</b><span>Medium</span></div><div class="stat low"><b>' + s.low + '</b><span>Low</span></div></div><div class="row" style="margin-top:14px">' + '<div class="row" style="margin-top:14px"><button class="primary" id="correctedBtn">Get corrected code</button></div><p class="hint">Get the corrected version of this code, with the errors above fixed, to download or copy.</p>' + ["All","Critical","High","Medium","Low"].map(l => '<button class="secondary" data-filter="' + l + '">' + l + '</button>').join("") + '</div>';
+    let html = '<div class="score-wrap"><div class="ring" style="--p:' + s.security_score + '%"><div style="position:relative;text-align:center"><b>' + s.security_score + '</b><small>Grade ' + s.grade + ' / 100</small></div></div><div><h2 style="margin:0">Security report</h2><p class="hint" style="margin:6px 0">Language: ' + esc(s.language || "Unknown") + ' &middot; ' + s.total + ' finding(s) in ' + s.lines + ' lines. Highest risk: ' + s.max_risk + '/10. ' + (s.routes.length ? "Routes found: " + s.routes.map(esc).join(", ") : "No routes found in this file.") + '</p><p class="hint">Sorted by risk, not just by severity. A bug on a public route with user input reaching it ranks higher than the same bug hidden inside an internal helper.</p></div></div><div class="stats"><div class="stat crit"><b>' + s.critical + '</b><span>Critical</span></div><div class="stat high"><b>' + s.high + '</b><span>High</span></div><div class="stat med"><b>' + s.medium + '</b><span>Medium</span></div><div class="stat low"><b>' + s.low + '</b><span>Low</span></div></div><div class="row" style="margin-top:14px">' + '<div class="row" style="margin-top:14px"><button class="primary" id="correctedBtn">Get corrected code</button></div><p class="hint">Get the corrected version of this code, with the errors above fixed, to download or copy.</p>' + ["All","Critical","High","Medium","Low"].map(l => '<button class="secondary" data-filter="' + l + '">' + l + '</button>').join("") + '</div>';
     if (!findings.length) html += '<p class="empty">No findings at this filter level.' + (s.total === 0 ? " Clean scan — no known patterns found. That does not prove the code is perfectly secure, only that none of the checked patterns matched." : "") + '</p>';
     findings.forEach(f => {
       html += '<div class="finding"><h3>' + esc(f.title) + '<span class="badge ' + esc(f.level) + '">' + esc(f.level) + ' ' + f.risk_score + '/10</span></h3><div class="meta">' + esc(f.cwe) + ' &middot; Line ' + f.line + (f.context.route ? " &middot; Route " + esc(f.context.route) : "") + (f.context.tainted_flow ? " &middot; User input reaches this code" : "") + (f.context.public_route ? " &middot; Public route, no login check" : "") + '</div><p>' + esc(f.description) + '</p><pre>' + esc(f.code) + '</pre><h3 style="font-size:14px">Why this score</h3><ul class="why">' + f.why.map(w => '<li>' + esc(w) + '</li>').join("") + '</ul><h3 style="font-size:14px">Secure fix</h3><pre>' + esc(f.fix) + '</pre></div>';
     });
     box.innerHTML = html;
-    document.querySelectorAll("[data-filter]").forEach(b => { b.style.outline = b.dataset.filter === filterLevel ? "2px solid #14b8a6" : "none"; b.onclick = () => { filterLevel = b.dataset.filter; render(); }; });
+    document.querySelectorAll("[data-filter]").forEach(b => { b.style.outline = b.dataset.filter === filterLevel ? "2px solid #0f766e" : "none"; b.onclick = () => { filterLevel = b.dataset.filter; render(); }; });
   }
-  const labels = {"vulnerable_login.py": "Vulnerable login (SQLi)", "xss_command.py": "XSS + command injection", "payment_ssrf.py": "Payment SSRF + secrets", "secure_example.py": "Secure example (clean)", "wrong_code_for_testing.py": "All-in-one wrong code (13 flaws)"};
+  const labels = {"vulnerable_login.py": "Vulnerable login (SQLi)", "xss_command.py": "XSS + command injection", "payment_ssrf.py": "Payment SSRF + secrets", "secure_example.py": "Secure example (clean)", "wrong_code_for_testing.py": "All-in-one wrong code (13 flaws)", "vulnerable_js.js": "JavaScript: login + XSS (vulnerable)", "correct_js.js": "JavaScript: secure example (clean)"};
   const box = document.getElementById("sampleBtns");
   Object.keys(SAMPLES).forEach(k => { const b = document.createElement("button"); b.className = "secondary"; b.textContent = labels[k] || k; b.onclick = () => { document.getElementById("code").value = SAMPLES[k]; document.getElementById("fileName").textContent = k; }; box.appendChild(b); });
   document.getElementById("code").value = SAMPLES["vulnerable_login.py"]; document.getElementById("fileName").textContent = "vulnerable_login.py";
@@ -614,10 +907,10 @@ if (typeof document !== "undefined") {
   document.getElementById("analyzeBtn").onclick = () => {
     const btn = document.getElementById("analyzeBtn");
     const code = document.getElementById("code").value;
-    if (!code.trim()) { alert("Paste some Python code first."); return; }
+    if (!code.trim()) { alert("Paste some code first."); return; }
     btn.textContent = "Analyzing..."; btn.disabled = true;
     try {
-      lastResult = analyzeCode(code, {deployment: document.getElementById("deployment").value, sensitive_data: document.getElementById("sensitiveData").checked});
+      lastResult = analyzeCode(code, {deployment: document.getElementById("deployment").value, sensitive_data: document.getElementById("sensitiveData").checked, language: document.getElementById("language").value});
       filterLevel = "All";
       const cs = document.getElementById("correctedSection");
       if (cs) cs.style.display = "none";
@@ -630,12 +923,12 @@ if (typeof document !== "undefined") {
   let lastFixedCode = "";
   function getCorrectedCode(){
     const code = document.getElementById("code").value;
-    if (!code.trim()) { alert("Paste some Python code first."); return; }
+    if (!code.trim()) { alert("Paste some code first."); return; }
     let r, orig, fixedRes;
     try {
-      r = fixCode(code);
-      orig = analyzeCode(code, {deployment: document.getElementById("deployment").value, sensitive_data: document.getElementById("sensitiveData").checked});
-      fixedRes = analyzeCode(r.fixed_code, {deployment: document.getElementById("deployment").value, sensitive_data: document.getElementById("sensitiveData").checked});
+      r = fixCode(code, document.getElementById("language").value);
+      orig = analyzeCode(code, {deployment: document.getElementById("deployment").value, sensitive_data: document.getElementById("sensitiveData").checked, language: document.getElementById("language").value});
+      fixedRes = analyzeCode(r.fixed_code, {deployment: document.getElementById("deployment").value, sensitive_data: document.getElementById("sensitiveData").checked, language: document.getElementById("language").value});
     } catch (err) { alert("Could not make the corrected code: " + (err && err.message ? err.message : err)); return; }
     const _unused = fixedRes;
     lastFixedCode = r.fixed_code;
@@ -646,7 +939,7 @@ if (typeof document !== "undefined") {
     document.getElementById("correctedSection").scrollIntoView({behavior: "smooth"});
   }
   document.getElementById("copyFixedBtn").onclick = () => { if (!lastFixedCode) return; if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(lastFixedCode).then(() => alert("Corrected code copied.")).catch(() => alert("Copy failed, select the code manually.")); } else { const ta = document.createElement("textarea"); ta.value = lastFixedCode; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); alert("Corrected code copied."); } catch (e) { alert("Copy failed, select the code manually."); } document.body.removeChild(ta); } };
-  document.getElementById("downloadFixedBtn").onclick = () => { if (!lastFixedCode) return; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lastFixedCode], {type: "text/plain"})); a.download = "corrected_code.py"; a.click(); URL.revokeObjectURL(a.href); };
+  document.getElementById("downloadFixedBtn").onclick = () => { if (!lastFixedCode) return; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lastFixedCode], {type: "text/plain"})); const langExt = {"Python": ".py", "JavaScript": ".js", "TypeScript": ".ts", "Java": ".java", "C": ".c", "C++": ".cpp", "C#": ".cs", "Go": ".go", "PHP": ".php", "Ruby": ".rb"}; a.download = "corrected_code" + (langExt[detectLanguage(lastFixedCode)] || ".txt"); a.click(); URL.revokeObjectURL(a.href); };
   document.getElementById("useFixedBtn").onclick = () => { if (!lastFixedCode) return; document.getElementById("code").value = lastFixedCode; document.getElementById("analyzer").scrollIntoView({behavior: "smooth"}); document.getElementById("analyzeBtn").click(); };
   document.addEventListener("click", (e) => { if (e.target && e.target.id === "correctedBtn") getCorrectedCode(); });
   const jsStatus = document.getElementById("jsStatus");

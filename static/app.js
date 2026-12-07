@@ -16,7 +16,9 @@ async function loadSamples() {
       "xss_command.py": "XSS + command injection",
       "payment_ssrf.py": "Payment SSRF + secrets",
       "secure_example.py": "Secure example (clean)",
-      "wrong_code_for_testing.py": "All-in-one wrong code (13 flaws)"
+      "wrong_code_for_testing.py": "All-in-one wrong code (13 flaws)",
+      "vulnerable_js.js": "JavaScript: login + XSS (vulnerable)",
+      "correct_js.js": "JavaScript: secure example (clean)"
     };
     Object.keys(samples).forEach(k => {
       const b = document.createElement("button");
@@ -45,7 +47,7 @@ document.getElementById("fileInput").addEventListener("change", async (e) => {
 });
 function setFilter(l) {
   filterLevel = l;
-  document.querySelectorAll("[data-filter]").forEach(b => b.style.outline = b.dataset.filter === l ? "2px solid #1FC2C9" : "none");
+  document.querySelectorAll("[data-filter]").forEach(b => b.style.outline = b.dataset.filter === l ? "2px solid #0f766e" : "none");
   render();
 }
 function render() {
@@ -56,7 +58,7 @@ function render() {
   let html = `<div class="score-wrap">
     <div class="ring" style="--p:${s.security_score}%"><div style="position:relative;text-align:center"><b>${s.security_score}</b><small>Grade ${s.grade} / 100</small></div></div>
     <div><h2 style="margin:0">Security report</h2>
-    <p class="hint" style="margin:6px 0">${s.total} finding(s) in ${s.lines} lines. Highest risk: ${s.max_risk}/10.
+    <p class="hint" style="margin:6px 0">Language: ${esc(s.language || "Unknown")} &middot; ${s.total} finding(s) in ${s.lines} lines. Highest risk: ${s.max_risk}/10.
     ${s.routes.length ? "Routes found: " + s.routes.map(esc).join(", ") : "No Flask routes found in this file."}</p>
     <p class="hint">Sorted by risk, not just by severity. A bug on a public route with user input reaching it ranks higher than the same bug hidden inside an internal helper.</p></div></div>
     <div class="stats">
@@ -84,7 +86,7 @@ function render() {
       <h3 style="font-size:14px">Secure fix</h3><pre>${esc(f.fix)}</pre></div>`;
   });
   box.innerHTML = html;
-  document.querySelectorAll("[data-filter]").forEach(b => b.style.outline = b.dataset.filter === filterLevel ? "2px solid #1FC2C9" : "none");
+  document.querySelectorAll("[data-filter]").forEach(b => b.style.outline = b.dataset.filter === filterLevel ? "2px solid #0f766e" : "none");
 }
 let lastFixedCode = "";
 async function getCorrectedCode() {
@@ -94,7 +96,7 @@ async function getCorrectedCode() {
   if (btn) { btn.textContent = "Fixing..."; btn.disabled = true; }
   try {
     const r = await fetch("/api/fix", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code, deployment: document.getElementById("deployment").value, sensitive_data: document.getElementById("sensitiveData").checked }) });
+      body: JSON.stringify({ code, deployment: document.getElementById("deployment").value, sensitive_data: document.getElementById("sensitiveData").checked, language: document.getElementById("language").value }) });
     const data = await r.json();
     if (!r.ok) { alert(data.error || "Fix failed"); return; }
     lastFixedCode = data.fixed_code;
@@ -109,7 +111,14 @@ async function getCorrectedCode() {
 }
 function copyFixed() {
   if (!lastFixedCode) return;
-  navigator.clipboard.writeText(lastFixedCode).then(() => alert("Corrected code copied.")).catch(() => alert("Copy failed, select the code manually."));
+  const done = () => alert("Corrected code copied.");
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(lastFixedCode).then(done).catch(() => {
+      const t = document.createElement("textarea"); t.value = lastFixedCode; document.body.appendChild(t); t.select();
+      try { document.execCommand("copy"); done(); } catch (e) { alert("Copy failed, select the code manually."); }
+      document.body.removeChild(t);
+    });
+  }
 }
 function downloadFixed() {
   if (!lastFixedCode) return;
@@ -129,7 +138,7 @@ async function analyze() {
   btn.textContent = "Analyzing..."; btn.disabled = true;
   try {
     const r = await fetch("/api/analyze", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code, deployment: document.getElementById("deployment").value, sensitive_data: document.getElementById("sensitiveData").checked }) });
+      body: JSON.stringify({ code, deployment: document.getElementById("deployment").value, sensitive_data: document.getElementById("sensitiveData").checked, language: document.getElementById("language").value }) });
     const data = await r.json();
     if (!r.ok) { alert(data.error || "Analysis failed"); return; }
     lastResult = data; filterLevel = "All";
