@@ -267,7 +267,7 @@ def _generic_checks(lines, routes, tainted, ui_ctx):
             out.append(_make_generic(7.5, "Cross-site scripting (XSS)", "CWE-79", i, lines, routes, tainted, ui_ctx,
                     "User input is sent back in an HTML response without escaping.",
                     "Use a template that auto-escapes, or escape the value first."))
-        if re.search(r"\becho\b", raw) and ("$_GET" in raw or "$_POST" in raw or tainted_here):
+        if re.search(r"\becho\b", raw) and ("$_GET" in raw or "$_POST" in raw or tainted_here) and "htmlspecialchars" not in raw and "htmlentities" not in raw and "escape" not in raw:
             out.append(_make_generic(7.5, "Cross-site scripting (XSS)", "CWE-79", i, lines, routes, tainted, ui_ctx,
                     "User input is echoed into HTML without escaping.",
                     "Escape output with htmlspecialchars() before echoing it."))

@@ -118,8 +118,8 @@ button.ghost:hover{border-color:var(--teal-deep);color:var(--teal-deep)}
 <p class="lede">Paste code in any language. AI-Sentinel finds the security issues, ranks them by risk, and gives you a corrected version.</p>
 <div class="cta-row">
 <button class="btn" onclick="document.getElementById('analyzer').scrollIntoView({behavior:'smooth'})">Analyze code</button>
-<button class="btn ghost" onclick="document.getElementById('code').value=SAMPLES['wrong_code_for_testing.py'];document.getElementById('fileName').textContent='wrong_code_for_testing.py';document.getElementById('analyzer').scrollIntoView({behavior:'smooth'})">Try the wrong code</button>
-<button class="btn ghost" onclick="document.getElementById('code').value=SAMPLES['vulnerable_js.js'];document.getElementById('fileName').textContent='vulnerable_js.js';document.getElementById('analyzer').scrollIntoView({behavior:'smooth'})">Try JavaScript code</button>
+<button class="btn ghost" onclick="document.getElementById('code').value=SAMPLES['wrong_code_for_testing.py'];document.getElementById('fileName').textContent='wrong_code_for_testing.py';document.getElementById('language').value='Python';document.getElementById('analyzer').scrollIntoView({behavior:'smooth'})">Try the wrong code</button>
+<button class="btn ghost" onclick="document.getElementById('code').value=SAMPLES['vulnerable_js.js'];document.getElementById('fileName').textContent='vulnerable_js.js';document.getElementById('language').value='JavaScript';document.getElementById('analyzer').scrollIntoView({behavior:'smooth'})">Try JavaScript code</button>
 </div>
 <p class="setup-line">No sign-up. Runs entirely in your browser — no server, no install. Download this file, double-click it, paste code and press Analyze.</p>
 </section>
@@ -129,14 +129,18 @@ button.ghost:hover{border-color:var(--teal-deep);color:var(--teal-deep)}
 <p class="sub">Try a sample, or paste your own code. It works in any language — pick one, or leave it on auto-detect.</p>
 <div class="grid">
 <div class="card">
-<h2>1. Your code</h2>
-<p class="hint">Try a sample first, or paste your own code. <span id="fileName"></span></p>
-<div class="row" id="sampleBtns"></div>
-<textarea id="code" placeholder="Paste code here — Python, JavaScript, Java, C, Go, PHP…"></textarea>
-<div class="row"><input type="file" id="fileInput" accept=".py,.js,.ts,.java,.c,.cpp,.cs,.go,.php,.rb,.txt"></div>
-<h3>2. Language &amp; context</h3>
+<h2>1. Choose the language</h2>
+<p class="hint">Pick the language of your code — the check and the corrected code both follow it. Leave it on auto-detect and it will guess from your code.</p>
 <div class="row">
-<label>Language <select id="language"><option value="auto">Auto-detect</option><option value="Python">Python</option><option value="JavaScript">JavaScript</option><option value="TypeScript">TypeScript</option><option value="Java">Java</option><option value="C">C</option><option value="C++">C++</option><option value="C#">C#</option><option value="Go">Go</option><option value="PHP">PHP</option><option value="Ruby">Ruby</option></select></label>
+<select id="language" style="font-size:16px;padding:12px 14px;min-width:220px"><option value="auto">Auto-detect language</option><option value="Python">Python</option><option value="JavaScript">JavaScript</option><option value="TypeScript">TypeScript</option><option value="Java">Java</option><option value="C">C</option><option value="C++">C++</option><option value="C#">C#</option><option value="Go">Go</option><option value="PHP">PHP</option><option value="Ruby">Ruby</option></select>
+</div>
+<h2 style="margin-top:18px">2. Upload or paste your code</h2>
+<p class="hint">Upload a file and the language is set from it automatically — or try a sample. <span id="fileName"></span></p>
+<div class="row" id="sampleBtns"></div>
+<div class="row"><input type="file" id="fileInput" accept=".py,.js,.ts,.java,.c,.cpp,.cs,.go,.php,.rb,.txt"></div>
+<textarea id="code" placeholder="Paste code here — Python, JavaScript, Java, C, Go, PHP…"></textarea>
+<h3>3. Context</h3>
+<div class="row">
 <label>Deployment <select id="deployment"><option value="public_api">Public web API</option><option value="internal">Internal tool</option></select></label>
 <label><input type="checkbox" id="sensitiveData"> Handles sensitive data</label>
 </div>
@@ -151,7 +155,7 @@ button.ghost:hover{border-color:var(--teal-deep);color:var(--teal-deep)}
 
 <section class="section" id="correctedSection" style="display:none">
 <div class="card">
-<h2>Corrected code</h2>
+<h2>Advanced corrected code</h2>
 <p class="hint" id="correctedSummary"></p>
 <h3>What was changed</h3>
 <ul class="why" id="correctedChanges"></ul>
@@ -597,7 +601,7 @@ function analyzeCode(code, uiCtx){
     if (/\b(res|response)\.(send|write)\s*\(\s*[`"']/.test(raw) && taintedHere && (raw.includes("+") || raw.includes("${"))) {
       scoreAndAdd(7.5, "Cross-site scripting (XSS)", "CWE-79", idx, "User input is sent back in an HTML response without escaping.", "Use a template that auto-escapes, or escape the value first.", false);
     }
-    if (/\becho\b/.test(raw) && (raw.includes("$_GET") || raw.includes("$_POST") || taintedHere)) {
+    if (/\becho\b/.test(raw) && (raw.includes("$_GET") || raw.includes("$_POST") || taintedHere) && !raw.includes("htmlspecialchars") && !raw.includes("htmlentities") && !raw.includes("escape")) {
       scoreAndAdd(7.5, "Cross-site scripting (XSS)", "CWE-79", idx, "User input is echoed into HTML without escaping.", "Escape output with htmlspecialchars() before echoing it.", false);
     }
     if (/\b(child_process\.exec|execSync|shell_exec|system|popen|Runtime\.getRuntime\(\)\.exec|ProcessBuilder)\b/.test(raw) || /\bexec\s*\(/.test(raw)) {
@@ -813,7 +817,8 @@ function fixCodeGeneric(code, language){
     const indent = (line.match(/^\s*/) || [""])[0];
     const stripped = line.trim();
     if (stripped.startsWith("//") && (/Vulnerable/.test(stripped) || /WRONG/.test(stripped))) { add("Removed testing-only warning comment"); continue; }
-    if (/\w+\s*=\s*`[^`]*SELECT/i.test(line) || /\w+\s*=\s*"[^"]*SELECT[^"]*"\s*\+/.test(line)) {
+    if (pendingSql && language === "Java" && line.includes("createStatement")) continue;
+    if (/\w+\s*=\s*`[^`]*SELECT/i.test(line) || /\w+\s*=\s*"[^"]*SELECT[^"]*"\s*\+/.test(line) || /\$\w+\s*=\s*"[^"]*SELECT[^"]*"\s*\./.test(line)) {
       add("SQL query built from input -> parameterized query"); pendingSql = true;
       out.push(indent + "// Parameterized query used below"); continue;
     }
@@ -842,12 +847,32 @@ function fixCodeGeneric(code, language){
     }
     if (/\.(query|executeQuery)\s*\(\s*\$?\w+/.test(line) && pendingSql) {
       add("SQL query built from input -> parameterized query");
-      line = line.replace(/\.(query|executeQuery)\s*\(\s*\$?\w+/, ".query('SELECT * FROM users WHERE username = ?', [username]");
-      pendingSql = false; out.push(line); continue;
+      pendingSql = false;
+      if (language === "Java") {
+        out.push(indent + 'PreparedStatement st = conn.prepareStatement("SELECT * FROM users WHERE username = ?");');
+        out.push(indent + "st.setString(1, username);");
+        out.push(indent + "ResultSet user = st.executeQuery();");
+      } else if (language === "PHP") {
+        out.push(indent + '$stmt = $conn->prepare("SELECT * FROM users WHERE username = ?");');
+        out.push(indent + '$stmt->bind_param("s", $username);');
+        out.push(indent + "$stmt->execute();");
+      } else {
+        line = line.replace(/\.(query|executeQuery)\s*\(\s*\$?\w+/, ".query('SELECT * FROM users WHERE username = ?', [username]");
+        out.push(line);
+      }
+      continue;
     }
     if (/mysqli_query\s*\(/.test(line)) {
       add("SQL query built from input -> prepared statement");
-      out.push(indent + "// Use a prepared statement with placeholders instead of mysqli_query($query)"); continue;
+      out.push(indent + '$stmt = $conn->prepare("SELECT * FROM users WHERE username = ?");');
+      out.push(indent + '$stmt->bind_param("s", $username);');
+      out.push(indent + "$stmt->execute();");
+      continue;
+    }
+    if (/\becho\b/.test(line) && (line.includes("$_GET") || line.includes("$_POST") || line.includes("$_REQUEST"))) {
+      add("User input echoed as HTML -> escaped output");
+      line = line.replace(/echo\s+(\$_[A-Z]+\[[^\]]+\])/, "echo htmlspecialchars($1, ENT_QUOTES, 'UTF-8')");
+      out.push(line); continue;
     }
     if (/\bexec\s*\(\s*["']/.test(line) && line.includes("+")) {
       add("Shell command from input -> refused, validate the host first");
@@ -891,7 +916,7 @@ if (typeof document !== "undefined") {
     if (!lastResult) { box.innerHTML = '<p class="empty">Paste code or try a sample, then press Analyze.</p>'; return; }
     const s = lastResult.summary;
     const findings = lastResult.findings.filter(f => filterLevel === "All" || f.level === filterLevel);
-    let html = '<div class="score-wrap"><div class="ring" style="--p:' + s.security_score + '%"><div style="position:relative;text-align:center"><b>' + s.security_score + '</b><small>Grade ' + s.grade + ' / 100</small></div></div><div><h2 style="margin:0">Security report</h2><p class="hint" style="margin:6px 0">Language: ' + esc(s.language || "Unknown") + ' &middot; ' + s.total + ' finding(s) in ' + s.lines + ' lines. Highest risk: ' + s.max_risk + '/10. ' + (s.routes.length ? "Routes found: " + s.routes.map(esc).join(", ") : "No routes found in this file.") + '</p><p class="hint">Sorted by risk, not just by severity. A bug on a public route with user input reaching it ranks higher than the same bug hidden inside an internal helper.</p></div></div><div class="stats"><div class="stat crit"><b>' + s.critical + '</b><span>Critical</span></div><div class="stat high"><b>' + s.high + '</b><span>High</span></div><div class="stat med"><b>' + s.medium + '</b><span>Medium</span></div><div class="stat low"><b>' + s.low + '</b><span>Low</span></div></div><div class="row" style="margin-top:14px">' + '<div class="row" style="margin-top:14px"><button class="primary" id="correctedBtn">Get corrected code</button></div><p class="hint">Get the corrected version of this code, with the errors above fixed, to download or copy.</p>' + ["All","Critical","High","Medium","Low"].map(l => '<button class="secondary" data-filter="' + l + '">' + l + '</button>').join("") + '</div>';
+    let html = '<div class="score-wrap"><div class="ring" style="--p:' + s.security_score + '%"><div style="position:relative;text-align:center"><b>' + s.security_score + '</b><small>Grade ' + s.grade + ' / 100</small></div></div><div><h2 style="margin:0">Security report</h2><p class="hint" style="margin:6px 0">Language: ' + esc(s.language || "Unknown") + ' &middot; ' + s.total + ' finding(s) in ' + s.lines + ' lines. Highest risk: ' + s.max_risk + '/10. ' + (s.routes.length ? "Routes found: " + s.routes.map(esc).join(", ") : "No routes found in this file.") + '</p><p class="hint">Sorted by risk, not just by severity. A bug on a public route with user input reaching it ranks higher than the same bug hidden inside an internal helper.</p></div></div><div class="stats"><div class="stat crit"><b>' + s.critical + '</b><span>Critical</span></div><div class="stat high"><b>' + s.high + '</b><span>High</span></div><div class="stat med"><b>' + s.medium + '</b><span>Medium</span></div><div class="stat low"><b>' + s.low + '</b><span>Low</span></div></div><div class="row" style="margin-top:14px">' + '<div class="row" style="margin-top:14px"><button class="primary" id="correctedBtn">Get advanced corrected code</button></div><p class="hint">Get the corrected version of this code, with the errors above fixed, to download or copy.</p>' + ["All","Critical","High","Medium","Low"].map(l => '<button class="secondary" data-filter="' + l + '">' + l + '</button>').join("") + '</div>';
     if (!findings.length) html += '<p class="empty">No findings at this filter level.' + (s.total === 0 ? " Clean scan — no known patterns found. That does not prove the code is perfectly secure, only that none of the checked patterns matched." : "") + '</p>';
     findings.forEach(f => {
       html += '<div class="finding"><h3>' + esc(f.title) + '<span class="badge ' + esc(f.level) + '">' + esc(f.level) + ' ' + f.risk_score + '/10</span></h3><div class="meta">' + esc(f.cwe) + ' &middot; Line ' + f.line + (f.context.route ? " &middot; Route " + esc(f.context.route) : "") + (f.context.tainted_flow ? " &middot; User input reaches this code" : "") + (f.context.public_route ? " &middot; Public route, no login check" : "") + '</div><p>' + esc(f.description) + '</p><pre>' + esc(f.code) + '</pre><h3 style="font-size:14px">Why this score</h3><ul class="why">' + f.why.map(w => '<li>' + esc(w) + '</li>').join("") + '</ul><h3 style="font-size:14px">Secure fix</h3><pre>' + esc(f.fix) + '</pre></div>';
@@ -901,9 +926,11 @@ if (typeof document !== "undefined") {
   }
   const labels = {"vulnerable_login.py": "Vulnerable login (SQLi)", "xss_command.py": "XSS + command injection", "payment_ssrf.py": "Payment SSRF + secrets", "secure_example.py": "Secure example (clean)", "wrong_code_for_testing.py": "All-in-one wrong code (13 flaws)", "vulnerable_js.js": "JavaScript: login + XSS (vulnerable)", "correct_js.js": "JavaScript: secure example (clean)"};
   const box = document.getElementById("sampleBtns");
-  Object.keys(SAMPLES).forEach(k => { const b = document.createElement("button"); b.className = "secondary"; b.textContent = labels[k] || k; b.onclick = () => { document.getElementById("code").value = SAMPLES[k]; document.getElementById("fileName").textContent = k; }; box.appendChild(b); });
-  document.getElementById("code").value = SAMPLES["vulnerable_login.py"]; document.getElementById("fileName").textContent = "vulnerable_login.py";
-  document.getElementById("fileInput").addEventListener("change", async (e) => { const f = e.target.files[0]; if (!f) return; document.getElementById("code").value = await f.text(); document.getElementById("fileName").textContent = f.name; });
+  Object.keys(SAMPLES).forEach(k => { const b = document.createElement("button"); b.className = "secondary"; b.textContent = labels[k] || k; b.onclick = () => { document.getElementById("code").value = SAMPLES[k]; document.getElementById("fileName").textContent = k; setLanguageFromName(k); }; box.appendChild(b); });
+  document.getElementById("code").value = SAMPLES["vulnerable_login.py"]; document.getElementById("fileName").textContent = "vulnerable_login.py"; document.getElementById("language").value = "Python";
+  const EXT_LANG = {py: "Python", js: "JavaScript", ts: "TypeScript", java: "Java", c: "C", cpp: "C++", cc: "C++", cs: "C#", go: "Go", php: "PHP", rb: "Ruby"};
+  function setLanguageFromName(name) { const ext = (name || "").split(".").pop().toLowerCase(); if (EXT_LANG[ext]) document.getElementById("language").value = EXT_LANG[ext]; }
+  document.getElementById("fileInput").addEventListener("change", async (e) => { const f = e.target.files[0]; if (!f) return; document.getElementById("code").value = await f.text(); document.getElementById("fileName").textContent = f.name; setLanguageFromName(f.name); });
   document.getElementById("analyzeBtn").onclick = () => {
     const btn = document.getElementById("analyzeBtn");
     const code = document.getElementById("code").value;

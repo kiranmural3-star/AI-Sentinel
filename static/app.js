@@ -23,12 +23,13 @@ async function loadSamples() {
     Object.keys(samples).forEach(k => {
       const b = document.createElement("button");
       b.className = "secondary"; b.textContent = labels[k] || k;
-      b.onclick = () => { document.getElementById("code").value = samples[k]; document.getElementById("fileName").textContent = k; };
+      b.onclick = () => { document.getElementById("code").value = samples[k]; document.getElementById("fileName").textContent = k; setLanguageFromName(k); };
       box.appendChild(b);
     });
     if (samples["vulnerable_login.py"]) {
       document.getElementById("code").value = samples["vulnerable_login.py"];
       document.getElementById("fileName").textContent = "vulnerable_login.py";
+      setLanguageFromName("vulnerable_login.py");
     }
   } catch (e) { /* samples optional */ }
 }
@@ -37,13 +38,20 @@ async function loadSample(name) {
   if (samples[name]) {
     document.getElementById("code").value = samples[name];
     document.getElementById("fileName").textContent = name;
+    setLanguageFromName(name);
     document.getElementById("analyzer").scrollIntoView({ behavior: "smooth" });
   }
+}
+const EXT_LANG = {py: "Python", js: "JavaScript", ts: "TypeScript", java: "Java", c: "C", cpp: "C++", cc: "C++", cs: "C#", go: "Go", php: "PHP", rb: "Ruby"};
+function setLanguageFromName(name) {
+  const ext = (name || "").split(".").pop().toLowerCase();
+  if (EXT_LANG[ext]) document.getElementById("language").value = EXT_LANG[ext];
 }
 document.getElementById("fileInput").addEventListener("change", async (e) => {
   const f = e.target.files[0]; if (!f) return;
   document.getElementById("code").value = await f.text();
   document.getElementById("fileName").textContent = f.name;
+  setLanguageFromName(f.name);
 });
 function setFilter(l) {
   filterLevel = l;
@@ -68,7 +76,7 @@ function render() {
       <div class="stat low"><b>${s.low}</b><span>Low</span></div>
     </div>
     <div class="row" style="margin-top:14px">
-      <button class="primary" id="correctedBtn" onclick="getCorrectedCode()">Get corrected code</button>
+      <button class="primary" id="correctedBtn" onclick="getCorrectedCode()">Get advanced corrected code</button>
     </div>
     <p class="hint">Get the corrected version of this code, with the errors above fixed, to download or copy.</p>
     <div class="row" style="margin-top:14px">
@@ -107,7 +115,7 @@ async function getCorrectedCode() {
     document.getElementById("correctedSection").style.display = "block";
     document.getElementById("correctedSection").scrollIntoView({ behavior: "smooth" });
   } catch (e) { alert("Could not reach the server. Is it running?"); }
-  finally { if (btn) { btn.textContent = "Get corrected code"; btn.disabled = false; } }
+  finally { if (btn) { btn.textContent = "Get advanced corrected code"; btn.disabled = false; } }
 }
 function copyFixed() {
   if (!lastFixedCode) return;

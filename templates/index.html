@@ -34,14 +34,18 @@
 <p class="sub">Try a sample, or paste your own code. It works in any language — pick one, or leave it on auto-detect.</p>
 <div class="grid">
 <div class="card">
-<h2>1. Your code</h2>
-<p class="hint">Samples are built in. <span id="fileName"></span></p>
-<div class="row" id="sampleBtns"></div>
-<textarea id="code" placeholder="Paste code here — Python, JavaScript, Java, C, Go, PHP…"></textarea>
-<div class="row"><input type="file" id="fileInput" accept=".py,.js,.ts,.java,.c,.cpp,.cs,.go,.php,.rb,.txt"></div>
-<h3>2. Language &amp; context</h3>
+<h2>1. Choose the language</h2>
+<p class="hint">Pick the language of your code — the check and the corrected code both follow it. Leave it on auto-detect and it will guess from your code.</p>
 <div class="row">
-<label>Language <select id="language"><option value="auto">Auto-detect</option><option value="Python">Python</option><option value="JavaScript">JavaScript</option><option value="TypeScript">TypeScript</option><option value="Java">Java</option><option value="C">C</option><option value="C++">C++</option><option value="C#">C#</option><option value="Go">Go</option><option value="PHP">PHP</option><option value="Ruby">Ruby</option></select></label>
+<select id="language" style="font-size:16px;padding:12px 14px;min-width:220px"><option value="auto">Auto-detect language</option><option value="Python">Python</option><option value="JavaScript">JavaScript</option><option value="TypeScript">TypeScript</option><option value="Java">Java</option><option value="C">C</option><option value="C++">C++</option><option value="C#">C#</option><option value="Go">Go</option><option value="PHP">PHP</option><option value="Ruby">Ruby</option></select>
+</div>
+<h2 style="margin-top:18px">2. Upload or paste your code</h2>
+<p class="hint">Upload a file and the language is set from it automatically — or try a sample. <span id="fileName"></span></p>
+<div class="row" id="sampleBtns"></div>
+<div class="row"><input type="file" id="fileInput" accept=".py,.js,.ts,.java,.c,.cpp,.cs,.go,.php,.rb,.txt"></div>
+<textarea id="code" placeholder="Paste code here — Python, JavaScript, Java, C, Go, PHP…"></textarea>
+<h3>3. Context</h3>
+<div class="row">
 <label>Deployment <select id="deployment"><option value="public_api">Public web API</option><option value="internal">Internal tool</option></select></label>
 <label><input type="checkbox" id="sensitiveData"> Handles sensitive data</label>
 </div>
@@ -54,7 +58,7 @@
 
 <section class="section" id="correctedSection" style="display:none">
 <div class="card">
-<h2>Corrected code</h2>
+<h2>Advanced corrected code</h2>
 <p class="hint" id="correctedSummary"></p>
 <h3>What was changed</h3>
 <ul class="why" id="correctedChanges"></ul>

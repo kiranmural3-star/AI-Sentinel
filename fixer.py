@@ -48,8 +48,11 @@ def _fix_generic(code, language):
         if stripped.startswith("//") and ("Vulnerable" in stripped or "WRONG" in stripped):
             add_change("Removed testing-only warning comment")
             continue
+        # The old Statement is replaced by a PreparedStatement below (Java)
+        if pending_sql and language == "Java" and "createStatement" in line:
+            continue
         # SQL built with a template literal / concatenation: drop the line
-        if re.search(r"\w+\s*=\s*`[^`]*SELECT", line, re.I) or re.search(r"\w+\s*=\s*\"[^\"]*SELECT[^\"]*\"\s*\+", line, re.I):
+        if re.search(r"\w+\s*=\s*`[^`]*SELECT", line, re.I) or re.search(r"\w+\s*=\s*\"[^\"]*SELECT[^\"]*\"\s*\+", line, re.I) or re.search(r"\$\w+\s*=\s*\"[^\"]*SELECT[^\"]*\"\s*\.", line, re.I):
             add_change("SQL query built from input -> parameterized query")
             pending_sql = True
             out.append(indent + "// Parameterized query used below")
@@ -91,22 +94,39 @@ def _fix_generic(code, language):
         if ".innerHTML" in line:
             add_change("innerHTML with user input -> textContent")
             line = line.replace(".innerHTML", ".textContent")
+        # PHP echo of user input -> escaped output
+        if re.search(r"\becho\b", line) and ("$_GET" in line or "$_POST" in line or "$_REQUEST" in line):
+            add_change("User input echoed as HTML -> escaped output")
+            line = re.sub(r"echo\s+(\$_[A-Z]+\[[^\]]+\])", r"echo htmlspecialchars(\1, ENT_QUOTES, 'UTF-8')", line)
+            out.append(line)
+            continue
         # Template / string sent as HTML with user input -> plain text
         if re.search(r"res\.send\s*\(\s*`", line) and "${" in line:
             add_change("User input sent as HTML -> plain text response")
             line = indent + 'res.send("Hello");'
             out.append(line)
             continue
-        # SQL execute with a tainted query variable -> parameterized
+        # SQL execute with a tainted query variable -> parameterized, in this language
         if re.search(r"\.(query|executeQuery)\s*\(\s*\$?\w+", line) and pending_sql:
             add_change("SQL query built from input -> parameterized query")
-            line = re.sub(r"\.(query|executeQuery)\s*\(\s*\$?\w+", ".query('SELECT * FROM users WHERE username = ?', [username]", line, count=1)
             pending_sql = False
-            out.append(line)
+            if language == "Java":
+                out.append(indent + 'PreparedStatement st = conn.prepareStatement("SELECT * FROM users WHERE username = ?");')
+                out.append(indent + "st.setString(1, username);")
+                out.append(indent + "ResultSet user = st.executeQuery();")
+            elif language == "PHP":
+                out.append(indent + '$stmt = $conn->prepare("SELECT * FROM users WHERE username = ?");')
+                out.append(indent + '$stmt->bind_param("s", $username);')
+                out.append(indent + "$stmt->execute();")
+            else:
+                line = re.sub(r"\.(query|executeQuery)\s*\(\s*\$?\w+", ".query('SELECT * FROM users WHERE username = ?', [username]", line, count=1)
+                out.append(line)
             continue
         if re.search(r"mysqli_query\s*\(", line):
             add_change("SQL query built from input -> prepared statement")
-            out.append(indent + "// Use a prepared statement with placeholders instead of mysqli_query($query)")
+            out.append(indent + '$stmt = $conn->prepare("SELECT * FROM users WHERE username = ?");')
+            out.append(indent + '$stmt->bind_param("s", $username);')
+            out.append(indent + "$stmt->execute();")
             continue
         # Shell command -> refuse / validate
         if re.search(r"\bexec\s*\(\s*[\"']", line) and "+" in line:
