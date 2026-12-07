@@ -103,7 +103,7 @@ def _split_names(text):
 # Python, JavaScript, Java, C, Go, PHP and Ruby. Python gets an extra
 # AST pass on top; other languages run on the generic checks alone.
 
-def detect_language(code, override=None):
+def _language_scores(code):
     text = code or ""
     low = text.lower()
     score = {}
@@ -137,6 +137,11 @@ def detect_language(code, override=None):
         add("JavaScript", 2)
     if "<html" in low:
         add("HTML", 3)
+    return score
+
+
+def detect_language(code, override=None):
+    score = _language_scores(code)
     detected = "Unknown" if not score else max(score, key=lambda k: score[k])
     if override and override != "auto":
         if detected == "Unknown":
@@ -147,6 +152,20 @@ def detect_language(code, override=None):
             return detected
         return override
     return detected
+
+
+def detect_languages(code, override=None):
+    """Every language with a clear signal in the code, best first.
+
+    A mixed paste can hold several languages; the report shows them all.
+    A language counts when its detection score is at least 3. When the code
+    shows no language at all, fall back to the user's dropdown choice.
+    """
+    score = _language_scores(code)
+    langs = [lang for lang, sc in sorted(score.items(), key=lambda kv: -kv[1]) if sc >= 3]
+    if not langs and override and override != "auto":
+        return [override]
+    return langs
 
 
 def _generic_taint(lines):
@@ -471,6 +490,7 @@ def analyze_code(code, ui_ctx=None):
     """Main entry point. Returns a dict ready for JSON."""
     ui_ctx = ui_ctx or {}
     language = detect_language(code, ui_ctx.get("language"))
+    languages = detect_languages(code, ui_ctx.get("language"))
     lines = (code or "").splitlines()
     findings = []
     if language != "Python":
@@ -479,7 +499,7 @@ def analyze_code(code, ui_ctx=None):
         tainted = _generic_taint(lines)
         findings.extend(_generic_checks(lines, routes, tainted, ui_ctx))
         findings = _dedup_sort(findings)
-        return _finish(findings, lines, routes, language)
+        return _finish(findings, lines, routes, language, languages)
     try:
         tree = ast.parse(code or "")
     except SyntaxError as e:
@@ -531,7 +551,7 @@ def analyze_code(code, ui_ctx=None):
     # other languages' syntax and are deduped against AST findings.
     findings.extend(_generic_checks(lines, routes, tainted, ui_ctx))
     if tree is None:
-        return _finish(_dedup_sort(findings), lines, routes, language)
+        return _finish(_dedup_sort(findings), lines, routes, language, languages)
 
     # ---- AST checks ----
     for node in ast.walk(tree):
@@ -660,7 +680,7 @@ def analyze_code(code, ui_ctx=None):
                 "Add @login_required (or your auth decorator) to this route and check the user's permission.",
                 {"sensitive": True}))
 
-    return _finish(_dedup_sort(findings), lines, routes, language)
+    return _finish(_dedup_sort(findings), lines, routes, language, languages)
 
 
 def _dedup_sort(findings):
@@ -691,7 +711,7 @@ def _simple(score, title, cwe, lineno, raw):
             "context": {"tainted_flow": False, "route": None, "public_route": False, "sensitive": False}}
 
 
-def _finish(findings, lines, routes, language="Unknown"):
+def _finish(findings, lines, routes, language="Unknown", languages=None):
     counts = {"Critical": 0, "High": 0, "Medium": 0, "Low": 0}
     for f in findings:
         counts[f["level"]] = counts.get(f["level"], 0) + 1
@@ -717,6 +737,7 @@ def _finish(findings, lines, routes, language="Unknown"):
             "max_risk": max_risk, "lines": len(lines),
             "routes": [r["path"] for r in routes],
             "language": language,
+            "languages": languages if languages is not None else ([language] if language != "Unknown" else []),
         },
         "findings": findings,
     }
