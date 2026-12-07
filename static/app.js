@@ -145,6 +145,7 @@ async function analyze() {
     const data = await r.json();
     if (!r.ok) { alert(data.error || "Analysis failed"); return; }
     lastResult = data; filterLevel = "All";
+    if (data.summary && data.summary.language) { const sel = document.getElementById("language"); if ([...sel.options].some(o => o.value === data.summary.language)) sel.value = data.summary.language; }
     document.getElementById("correctedSection").style.display = "none";
     render();
     document.getElementById("results").scrollIntoView({ behavior: "smooth", block: "start" });

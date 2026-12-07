@@ -104,8 +104,6 @@ def _split_names(text):
 # AST pass on top; other languages run on the generic checks alone.
 
 def detect_language(code, override=None):
-    if override and override != "auto":
-        return override
     text = code or ""
     low = text.lower()
     score = {}
@@ -139,9 +137,16 @@ def detect_language(code, override=None):
         add("JavaScript", 2)
     if "<html" in low:
         add("HTML", 3)
-    if not score:
-        return "Unknown"
-    return max(score, key=lambda k: score[k])
+    detected = "Unknown" if not score else max(score, key=lambda k: score[k])
+    if override and override != "auto":
+        if detected == "Unknown":
+            return override
+        # The pasted code wins when it clearly belongs to another language:
+        # a stale dropdown choice must not mislabel the report or the fix.
+        if score.get(detected, 0) > score.get(override, 0) + 2:
+            return detected
+        return override
+    return detected
 
 
 def _generic_taint(lines):

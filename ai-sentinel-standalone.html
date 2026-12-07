@@ -171,7 +171,6 @@ button.ghost:hover{border-color:var(--teal-deep);color:var(--teal-deep)}
 const SENSITIVE = ["password","passwd","pwd","secret","token","api_key","apikey","payment","card","credit","bank","ssn","email","phone","otp","private","admin","salary","aadhaar"];
 const SOURCE_RE = /(request\.(args|form|json|values|data|cookies|headers)|req\.(query|body|params)|request\.query|\$_GET|\$_POST|\$_REQUEST|document\.location|location\.search|process\.argv|sys\.argv|argv\[|input\(|raw_input\(|prompt\(|getParameter\(|Scanner\(|Console\.ReadLine|fmt\.Scan)/;
 function detectLanguage(code, override){
-  if (override && override !== "auto") return override;
   const text = code || ""; const low = text.toLowerCase(); const score = {};
   const add = (l, n) => { score[l] = (score[l] || 0) + n; };
   if (low.includes("<?php") || low.includes("$_get") || low.includes("$_post")) add("PHP", 5);
@@ -187,8 +186,13 @@ function detectLanguage(code, override){
   if (text.includes("document.") || text.includes("window.")) add("JavaScript", 2);
   if (low.includes("<html")) add("HTML", 3);
   const keys = Object.keys(score);
-  if (!keys.length) return "Unknown";
-  return keys.reduce((a, b) => score[a] >= score[b] ? a : b);
+  const detected = !keys.length ? "Unknown" : keys.reduce((a, b) => score[a] >= score[b] ? a : b);
+  if (override && override !== "auto") {
+    if (detected === "Unknown") return override;
+    if ((score[detected] || 0) > (score[override] || 0) + 2) return detected;
+    return override;
+  }
+  return detected;
 }
 function hasVar(text, name){ return new RegExp("\\b" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b").test(text || ""); }
 function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -676,7 +680,7 @@ function fixCodeGeneric(code, language){
   return { fixed_code: fixed, changes: changes };
 }
 function fixCode(code, language){
-  const lang = (language && language !== "auto") ? language : detectLanguage(code);
+  const lang = detectLanguage(code, language);
   if (lang !== "Python") return fixCodeGeneric(code, lang);
   return fixCodePython(code);
 }
@@ -706,6 +710,7 @@ if (typeof document !== "undefined") {
     btn.textContent = "Analyzing..."; btn.disabled = true;
     try {
       lastResult = analyzeCode(code, {deployment: document.getElementById("deployment").value, sensitive_data: document.getElementById("sensitiveData").checked, language: document.getElementById("language").value});
+      if (lastResult && lastResult.summary && lastResult.summary.language) { const sel = document.getElementById("language"); if ([...sel.options].some(o => o.value === lastResult.summary.language)) sel.value = lastResult.summary.language; }
       filterLevel = "All";
       const cs = document.getElementById("correctedSection");
       if (cs) cs.style.display = "none";

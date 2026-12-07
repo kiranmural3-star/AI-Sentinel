@@ -184,11 +184,11 @@ def _fix_generic(code, language):
 
 
 def fix_code(code, language="auto"):
-    if language == "auto":
-        try:
-            from analyzer import detect_language
-            language = detect_language(code)
-        except Exception:
+    try:
+        from analyzer import detect_language
+        language = detect_language(code, language)
+    except Exception:
+        if language == "auto":
             language = "Python"
     if language != "Python":
         return _fix_generic(code, language)
