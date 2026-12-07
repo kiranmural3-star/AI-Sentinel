@@ -546,7 +546,11 @@ function analyzeCode(code, uiCtx){
     if (!isTainted && !route) { score -= 1.5; why.push("Not reachable from a route or user input in this file"); }
     score = Math.max(0, Math.min(10, Math.round(score * 10) / 10));
     const level = score >= 9 ? "Critical" : score >= 7 ? "High" : score >= 4 ? "Medium" : "Low";
-    findings.push({title: title, cwe: cwe, line: lineIdx + 1, code: lineText.trim(), description: desc, fix: fix, risk_score: score, level: level, why: why, context: {tainted_flow: isTainted, route: route ? route.path : null, public_route: publicRoute, sensitive: !!sensitive}});
+    const ctxLines = [];
+    for (let j = Math.max(0, lineIdx - 1); j <= Math.min(lines.length - 1, lineIdx + 1); j++) {
+      ctxLines.push((j + 1) + ": " + lines[j] + (j === lineIdx ? "  <-- improve here" : ""));
+    }
+    findings.push({title: title, cwe: cwe, line: lineIdx + 1, code: lineText.trim(), code_context: ctxLines.join("\n"), description: desc, fix: fix, risk_score: score, level: level, why: why, context: {tainted_flow: isTainted, route: route ? route.path : null, public_route: publicRoute, sensitive: !!sensitive}});
   }
   lines.forEach((raw, idx) => {
     const low = raw.toLowerCase();
@@ -905,10 +909,10 @@ if (typeof document !== "undefined") {
     if (!lastResult) { box.innerHTML = '<p class="empty">Paste code or try a sample, then press Analyze.</p>'; return; }
     const s = lastResult.summary;
     const findings = lastResult.findings.filter(f => filterLevel === "All" || f.level === filterLevel);
-    let html = '<div class="score-wrap"><div class="ring" style="--p:' + s.security_score + '%"><div style="position:relative;text-align:center"><b>' + s.security_score + '</b><small>Grade ' + s.grade + ' / 100</small></div></div><div><h2 style="margin:0">Security report</h2><p class="hint" style="margin:6px 0">Language: ' + esc(s.language || "Unknown") + ' &middot; ' + s.total + ' finding(s) in ' + s.lines + ' lines. Highest risk: ' + s.max_risk + '/10. ' + (s.routes.length ? "Routes found: " + s.routes.map(esc).join(", ") : "No routes found in this file.") + '</p><p class="hint">Sorted by risk, not just by severity. A bug on a public route with user input reaching it ranks higher than the same bug hidden inside an internal helper.</p></div></div><div class="stats"><div class="stat crit"><b>' + s.critical + '</b><span>Critical</span></div><div class="stat high"><b>' + s.high + '</b><span>High</span></div><div class="stat med"><b>' + s.medium + '</b><span>Medium</span></div><div class="stat low"><b>' + s.low + '</b><span>Low</span></div></div><div class="row" style="margin-top:14px">' + '<div class="row" style="margin-top:14px"><button class="primary" id="correctedBtn">Get advanced corrected code</button></div><p class="hint">Get the corrected version of this code, with the errors above fixed, to download or copy.</p>' + ["All","Critical","High","Medium","Low"].map(l => '<button class="secondary" data-filter="' + l + '">' + l + '</button>').join("") + '</div>';
+    let html = '<div class="score-wrap"><div class="ring" style="--p:' + s.security_score + '%"><div style="position:relative;text-align:center"><b>' + s.security_score + '</b><small>Grade ' + s.grade + ' / 100</small></div></div><div><h2 style="margin:0">Security report</h2><p class="hint" style="margin:6px 0">Language: ' + esc(s.language || "Unknown") + ' &middot; ' + s.total + ' finding(s) in ' + s.lines + ' lines. Highest risk: ' + s.max_risk + '/10. ' + (s.routes.length ? "Routes found: " + s.routes.map(esc).join(", ") : "No routes found in this file.") + '</p><p class="hint">Sorted by risk, not just by severity. A bug on a public route with user input reaching it ranks higher than the same bug hidden inside an internal helper.</p></div></div><div class="stats"><div class="stat crit"><b>' + s.critical + '</b><span>Critical</span></div><div class="stat high"><b>' + s.high + '</b><span>High</span></div><div class="stat med"><b>' + s.medium + '</b><span>Medium</span></div><div class="stat low"><b>' + s.low + '</b><span>Low</span></div></div><div class="row" style="margin-top:14px">' + '<div class="row" style="margin-top:14px"><button class="primary" id="correctedBtn">Get advanced corrected code</button></div><p class="hint">The corrected version of this code appears below the report automatically, to download or copy.</p>' + ["All","Critical","High","Medium","Low"].map(l => '<button class="secondary" data-filter="' + l + '">' + l + '</button>').join("") + '</div>';
     if (!findings.length) html += '<p class="empty">No findings at this filter level.' + (s.total === 0 ? " Clean scan — no known patterns found. That does not prove the code is perfectly secure, only that none of the checked patterns matched." : "") + '</p>';
     findings.forEach(f => {
-      html += '<div class="finding"><h3>' + esc(f.title) + '<span class="badge ' + esc(f.level) + '">' + esc(f.level) + ' ' + f.risk_score + '/10</span></h3><div class="meta">' + esc(f.cwe) + ' &middot; Line ' + f.line + (f.context.route ? " &middot; Route " + esc(f.context.route) : "") + (f.context.tainted_flow ? " &middot; User input reaches this code" : "") + (f.context.public_route ? " &middot; Public route, no login check" : "") + '</div><p>' + esc(f.description) + '</p><pre>' + esc(f.code) + '</pre><h3 style="font-size:14px">Why this score</h3><ul class="why">' + f.why.map(w => '<li>' + esc(w) + '</li>').join("") + '</ul><h3 style="font-size:14px">Secure fix</h3><pre>' + esc(f.fix) + '</pre></div>';
+      html += '<div class="finding"><h3>' + esc(f.title) + '<span class="badge ' + esc(f.level) + '">' + esc(f.level) + ' ' + f.risk_score + '/10</span></h3><div class="meta">' + esc(f.cwe) + ' &middot; Line ' + f.line + (f.context.route ? " &middot; Route " + esc(f.context.route) : "") + (f.context.tainted_flow ? " &middot; User input reaches this code" : "") + (f.context.public_route ? " &middot; Public route, no login check" : "") + '</div><p>' + esc(f.description) + '</p><h3 style="font-size:14px">Where to improve — Line ' + f.line + '</h3><pre>' + esc(f.code_context || f.code) + '</pre><h3 style="font-size:14px">Why this score</h3><ul class="why">' + f.why.map(w => '<li>' + esc(w) + '</li>').join("") + '</ul><h3 style="font-size:14px">How to fix it</h3><pre>' + esc(f.fix) + '</pre><p class="hint">The full corrected code for the whole file is below the report.</p></div>';
     });
     box.innerHTML = html;
     document.querySelectorAll("[data-filter]").forEach(b => { b.style.outline = b.dataset.filter === filterLevel ? "2px solid #0f766e" : "none"; b.onclick = () => { filterLevel = b.dataset.filter; render(); }; });
@@ -932,12 +936,14 @@ if (typeof document !== "undefined") {
       if (cs) cs.style.display = "none";
       render();
       document.getElementById("results").scrollIntoView({behavior: "smooth", block: "start"});
+      if (lastResult && lastResult.summary && lastResult.summary.total > 0) getCorrectedCode(false);
     } catch (err) {
       document.getElementById("results").innerHTML = '<div class="finding"><h3>Analyze failed</h3><p>' + esc(err && err.message ? err.message : String(err)) + '</p><p class="hint">Try a sample code first. If this keeps happening, tell me the code you pasted.</p></div>';
     } finally { btn.textContent = "Analyze code"; btn.disabled = false; }
   };
   let lastFixedCode = "";
-  function getCorrectedCode(){
+  function getCorrectedCode(scroll){
+    if (scroll === undefined) scroll = true;
     const code = document.getElementById("code").value;
     if (!code.trim()) { alert("Paste some code first."); return; }
     let r, orig, fixedRes;
@@ -952,7 +958,7 @@ if (typeof document !== "undefined") {
     document.getElementById("correctedChanges").innerHTML = r.changes.map(c => "<li>" + esc(c) + "</li>").join("");
     document.getElementById("correctedCode").textContent = r.fixed_code;
     document.getElementById("correctedSection").style.display = "block";
-    document.getElementById("correctedSection").scrollIntoView({behavior: "smooth"});
+    if (scroll) document.getElementById("correctedSection").scrollIntoView({behavior: "smooth"});
   }
   document.getElementById("copyFixedBtn").onclick = () => { if (!lastFixedCode) return; if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(lastFixedCode).then(() => alert("Corrected code copied.")).catch(() => alert("Copy failed, select the code manually.")); } else { const ta = document.createElement("textarea"); ta.value = lastFixedCode; document.body.appendChild(ta); ta.select(); try { document.execCommand("copy"); alert("Corrected code copied."); } catch (e) { alert("Copy failed, select the code manually."); } document.body.removeChild(ta); } };
   document.getElementById("downloadFixedBtn").onclick = () => { if (!lastFixedCode) return; const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([lastFixedCode], {type: "text/plain"})); const langExt = {"Python": ".py", "JavaScript": ".js", "TypeScript": ".ts", "Java": ".java", "C": ".c", "C++": ".cpp", "C#": ".cs", "Go": ".go", "PHP": ".php", "Ruby": ".rb"}; a.download = "corrected_code" + (langExt[detectLanguage(lastFixedCode)] || ".txt"); a.click(); URL.revokeObjectURL(a.href); };

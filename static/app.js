@@ -78,7 +78,7 @@ function render() {
     <div class="row" style="margin-top:14px">
       <button class="primary" id="correctedBtn" onclick="getCorrectedCode()">Get advanced corrected code</button>
     </div>
-    <p class="hint">Get the corrected version of this code, with the errors above fixed, to download or copy.</p>
+    <p class="hint">The corrected version of this code appears below the report automatically, to download or copy.</p>
     <div class="row" style="margin-top:14px">
       ${["All","Critical","High","Medium","Low"].map(l => `<button class="secondary" data-filter="${l}" onclick="setFilter('${l}')">${l}</button>`).join("")}
     </div>`;
@@ -89,15 +89,16 @@ function render() {
     html += `<div class="finding"><h3>${esc(f.title)}<span class="badge ${esc(f.level)}">${esc(f.level)} ${f.risk_score}/10</span></h3>
       <div class="meta">${esc(f.cwe)} &middot; Line ${f.line}${f.context.route ? " &middot; Route " + esc(f.context.route) : ""}${f.context.tainted_flow ? " &middot; User input reaches this code" : ""}${f.context.public_route ? " &middot; Public route, no login check" : ""}</div>
       <p>${esc(f.description)}</p>
-      <pre>${esc(f.code)}</pre>
+      <h3 style="font-size:14px">Where to improve — Line ${f.line}</h3><pre>${esc(f.code_context || f.code)}</pre>
       <h3 style="font-size:14px">Why this score</h3><ul class="why">${f.why.map(w => `<li>${esc(w)}</li>`).join("")}</ul>
-      <h3 style="font-size:14px">Secure fix</h3><pre>${esc(f.fix)}</pre></div>`;
+      <h3 style="font-size:14px">How to fix it</h3><pre>${esc(f.fix)}</pre>
+      <p class="hint">The full corrected code for the whole file is below the report.</p></div>`;
   });
   box.innerHTML = html;
   document.querySelectorAll("[data-filter]").forEach(b => b.style.outline = b.dataset.filter === filterLevel ? "2px solid #0f766e" : "none");
 }
 let lastFixedCode = "";
-async function getCorrectedCode() {
+async function getCorrectedCode(scroll = true) {
   const code = document.getElementById("code").value;
   if (!code.trim()) { alert("Paste some Python code first."); return; }
   const btn = document.getElementById("correctedBtn");
@@ -113,7 +114,7 @@ async function getCorrectedCode() {
     document.getElementById("correctedChanges").innerHTML = data.changes.map(c => `<li>${esc(c)}</li>`).join("");
     document.getElementById("correctedCode").textContent = data.fixed_code;
     document.getElementById("correctedSection").style.display = "block";
-    document.getElementById("correctedSection").scrollIntoView({ behavior: "smooth" });
+    if (scroll) document.getElementById("correctedSection").scrollIntoView({ behavior: "smooth" });
   } catch (e) { alert("Could not reach the server. Is it running?"); }
   finally { if (btn) { btn.textContent = "Get advanced corrected code"; btn.disabled = false; } }
 }
@@ -153,6 +154,7 @@ async function analyze() {
     document.getElementById("correctedSection").style.display = "none";
     render();
     document.getElementById("results").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (data.summary && data.summary.total > 0) getCorrectedCode(false);
   } catch (e) { alert("Could not reach the server. Is it running?"); }
   finally { btn.textContent = "Analyze code"; btn.disabled = false; }
 }

@@ -25,6 +25,15 @@ SENSITIVE_WORDS = [
 AUTH_DECORATORS = ["login_required", "auth", "authenticate", "requires_auth", "jwt_required"]
 
 
+def _code_context(lines, lineno):
+    """The flagged line plus one line either side, so the report shows exactly where to improve."""
+    out = []
+    for j in range(max(1, lineno - 1), min(len(lines), lineno + 1) + 1):
+        mark = "  <-- improve here" if j == lineno else ""
+        out.append(f"{j}: {lines[j - 1].rstrip()}{mark}")
+    return "\n".join(out)
+
+
 def _line_text(lines, lineno):
     if 1 <= lineno <= len(lines):
         return lines[lineno - 1].rstrip()
@@ -217,6 +226,7 @@ def _make_generic(base, title, cwe, lineno, lines, routes, tainted, ui_ctx, desc
     score, level, reasons = _score(base, ctx, ui_ctx)
     return {
         "title": title, "cwe": cwe, "line": lineno, "code": code,
+        "code_context": _code_context(lines, lineno),
         "description": desc, "fix": fix,
         "risk_score": score, "level": level, "why": reasons,
         "context": {"tainted_flow": ctx["tainted"], "route": ctx["route"],
@@ -440,6 +450,7 @@ def _make(base, title, cwe, lineno, lines, tree, routes, tainted, ui_ctx, desc, 
     score, level, reasons = _score(base, ctx, ui_ctx)
     return {
         "title": title, "cwe": cwe, "line": lineno, "code": code,
+        "code_context": _code_context(lines, lineno),
         "description": desc, "fix": fix,
         "risk_score": score, "level": level, "why": reasons,
         "context": {
