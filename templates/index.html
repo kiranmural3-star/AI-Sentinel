@@ -13,20 +13,15 @@
 <body>
 <header class="nav"><div class="nav-inner">
 <a class="wordmark" href="#top"><span class="mark">🛡</span> AI-Sentinel <small>Security check</small></a>
-<nav class="links"><a href="#analyzer">Analyzer</a><a href="#how">How it works</a><a href="#checks">What it checks</a></nav>
 <a class="btn small" href="#analyzer">Analyze code</a>
 </div></header>
 <div class="wrap" id="top">
 <section class="hero">
-<p class="pill"><span class="dot"></span> Works with Python, JavaScript, Java, C, Go, PHP and more</p>
 <h1>Check AI-generated code <em>for security issues.</em></h1>
-<p class="lede">Paste code in any language. AI-Sentinel finds the security issues, ranks them by risk, and gives you a corrected version.</p>
+<p class="lede">Paste code in any language. Get the issues ranked by risk, and a corrected version that still works.</p>
 <div class="cta-row">
 <button class="btn" onclick="document.getElementById('analyzer').scrollIntoView({behavior:'smooth'})">Analyze code</button>
-<button class="btn ghost" onclick="loadSample('wrong_code_for_testing.py')">Try the wrong code</button>
-<button class="btn ghost" onclick="loadSample('vulnerable_js.js')">Try JavaScript code</button>
 </div>
-<p class="setup-line">No sign-up. The check runs on the code you paste — nothing else is needed.</p>
 </section>
 
 <section class="section" id="analyzer">
@@ -34,12 +29,12 @@
 <p class="sub">Try a sample, or paste your own code. It works in any language — pick one, or leave it on auto-detect.</p>
 <div class="card">
 <h2>1. Choose the language</h2>
-<p class="hint">Pick the language of your code — the check and the corrected code both follow it. Leave it on auto-detect and it will guess from your code.</p>
+<p class="hint">The check and the corrected code both follow it. Auto-detect guesses from your code.</p>
 <div class="row">
 <select id="language" style="font-size:16px;padding:12px 14px;min-width:220px"><option value="auto">Auto-detect language</option><option value="Python">Python</option><option value="JavaScript">JavaScript</option><option value="TypeScript">TypeScript</option><option value="Java">Java</option><option value="C">C</option><option value="C++">C++</option><option value="C#">C#</option><option value="Go">Go</option><option value="PHP">PHP</option><option value="Ruby">Ruby</option></select>
 </div>
 <h2 style="margin-top:18px">2. Upload or paste your code</h2>
-<p class="hint">Upload a file and the language is set from it automatically — or try a sample. <span id="fileName"></span></p>
+<p class="hint">Upload a file — the language is set from it — or try a sample. <span id="fileName"></span></p>
 <div class="row" id="sampleBtns"></div>
 <div class="row"><input type="file" id="fileInput" accept=".py,.js,.ts,.java,.c,.cpp,.cs,.go,.php,.rb,.txt"></div>
 <textarea id="code" placeholder="Paste code here — Python, JavaScript, Java, C, Go, PHP…"></textarea>
@@ -48,7 +43,7 @@
 <label>Deployment <select id="deployment"><option value="public_api">Public web API</option><option value="internal">Internal tool</option></select></label>
 <label><input type="checkbox" id="sensitiveData"> Handles sensitive data</label>
 </div>
-<p class="hint">Same bug, different context, different priority. Try the same sample as a public API and as an internal tool and watch the scores move.</p>
+<p class="hint">Same bug, different risk — a public API ranks higher than an internal tool.</p>
 <div class="row"><button class="btn" id="analyzeBtn">Analyze code</button></div>
 </div>
 <div class="card" id="results" style="margin-top:18px"><p class="empty">Paste code or try a sample, then press Analyze.</p></div>
@@ -70,33 +65,8 @@
 </div>
 </section>
 
-<section class="section" id="how">
-<h2>How it works</h2>
-<p class="sub">Three steps, no setup.</p>
-<div class="tiles">
-<div class="tile"><span class="num">1</span><b>Paste your code</b><p>Any language. Paste it, upload a file, or try a built-in sample.</p></div>
-<div class="tile"><span class="num">2</span><b>Set the context</b><p>Language, deployment, and whether it handles sensitive data. The same bug ranks higher on a public route than in an internal tool.</p></div>
-<div class="tile"><span class="num">3</span><b>Fix what matters first</b><p>You get a ranked report, then a corrected version of your code to copy or download.</p></div>
 </div>
-</section>
-
-<section class="section" id="checks">
-<h2>What it checks</h2>
-<p class="sub">The common issues that show up in AI-generated code, in any language.</p>
-<div class="tiles">
-<div class="tile"><b>SQL injection</b><p>Input built into a database query.</p></div>
-<div class="tile"><b>Cross-site scripting (XSS)</b><p>User input shown as HTML without escaping.</p></div>
-<div class="tile"><b>Hardcoded secrets</b><p>Passwords and API keys written in code.</p></div>
-<div class="tile"><b>Command injection</b><p>Input reaching a shell command.</p></div>
-<div class="tile"><b>Code injection</b><p>eval / exec running input as code.</p></div>
-<div class="tile"><b>Path traversal</b><p>Input used as a file path, escaping its folder.</p></div>
-<div class="tile"><b>Weak hashing &amp; random</b><p>MD5 / SHA1, and predictable random for tokens.</p></div>
-<div class="tile"><b>Unsafe data &amp; requests</b><p>Unsafe deserialization, and fetching a URL from user input.</p></div>
-<div class="tile"><b>Missing login check</b><p>Sensitive routes with no authentication.</p></div>
-</div>
-<p class="hint" style="margin-top:12px">A clean scan means none of these were found — not a guarantee the code is perfectly secure. Review anything high-risk by hand.</p>
-</section>
-</div>
+<p class="hint" style="margin-top:14px">A clean scan means none of the common issues were found — not a guarantee the code is perfectly secure.</p>
 <footer>AI-Sentinel — a security check for AI-generated code, in any language.</footer>
 <script src="/static/app.js"></script>
 </body>
