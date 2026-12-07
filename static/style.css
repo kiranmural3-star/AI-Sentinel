@@ -83,3 +83,7 @@ pre{background:var(--code-bg);color:#e8ece7;border:1px solid var(--line);border-
 .empty{color:var(--muted);text-align:center;padding:24px}
 .hint{font-size:13px;color:var(--muted);line-height:1.6}
 footer{max-width:1360px;margin:0 auto;padding:36px 28px 30px;color:var(--muted);font-size:13px;line-height:1.6}
+
+.code-line{display:block}
+.bad-line{display:block;background:rgba(239,68,68,.30);color:#fecaca;border-left:3px solid #ef4444;padding-left:6px}
+.changed-line{display:block;background:rgba(34,197,94,.28);color:#bbf7d0;border-left:3px solid #22c55e;padding-left:6px}

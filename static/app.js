@@ -4,6 +4,38 @@ let filterLevel = "All";
 function esc(s) {
   return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
+function contextHtml(text) {
+  const lines = String(text || "").split("\n");
+  const hasMark = lines.some(l => l.includes("<-- improve here"));
+  return lines.map(l => {
+    const e = esc(l) || "&nbsp;";
+    if (l.includes("<-- improve here") || !hasMark) return `<span class="bad-line">${e}</span>`;
+    return `<span class="code-line">${e}</span>`;
+  }).join("");
+}
+function changedLineSet(origText, fixedText) {
+  const a = String(origText || "").split("\n"), b = String(fixedText || "").split("\n");
+  const n = a.length, m = b.length;
+  const dp = [];
+  for (let i = 0; i <= n; i++) dp.push(new Array(m + 1).fill(0));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
+  const changed = new Set();
+  let i = 0, j = 0;
+  while (i < n && j < m) {
+    if (a[i] === b[j]) { i++; j++; }
+    else if (dp[i + 1][j] >= dp[i][j + 1]) { i++; }
+    else { changed.add(j); j++; }
+  }
+  while (j < m) { changed.add(j); j++; }
+  return changed;
+}
+function fixedCodeHtml(origText, fixedText) {
+  const changed = changedLineSet(origText, fixedText);
+  return String(fixedText || "").split("\n").map((l, idx) => {
+    const e = esc(l) || "&nbsp;";
+    return changed.has(idx) ? `<span class="changed-line">${e}</span>` : `<span class="code-line">${e}</span>`;
+  }).join("");
+}
 const EXT_LANG = {py: "Python", js: "JavaScript", ts: "TypeScript", java: "Java", c: "C", cpp: "C++", cc: "C++", cs: "C#", go: "Go", php: "PHP", rb: "Ruby"};
 function setLanguageFromName(name) {
   const ext = (name || "").split(".").pop().toLowerCase();
@@ -51,7 +83,7 @@ function render() {
     html += `<div class="finding"><h3>${esc(f.title)}<span class="badge ${esc(f.level)}">${esc(f.level)} ${f.risk_score}/10</span></h3>
       <div class="meta">${esc(f.cwe)} &middot; Line ${f.line}${f.context.route ? " &middot; Route " + esc(f.context.route) : ""}${f.context.tainted_flow ? " &middot; User input reaches this code" : ""}${f.context.public_route ? " &middot; Public route, no login check" : ""}</div>
       <p>${esc(f.description)}</p>
-      <h3 style="font-size:14px">Where to improve — Line ${f.line}</h3><pre>${esc(f.code_context || f.code)}</pre>
+      <h3 style="font-size:14px">Where to improve — Line ${f.line}</h3><pre>${contextHtml(f.code_context || f.code)}</pre>
       <h3 style="font-size:14px">Why this score</h3><ul class="why">${f.why.map(w => `<li>${esc(w)}</li>`).join("")}</ul>
       <h3 style="font-size:14px">How to fix it</h3><pre>${esc(f.fix)}</pre>
       <p class="hint">The full corrected code for the whole file is below the report.</p></div>`;
@@ -74,7 +106,7 @@ async function getCorrectedCode(scroll = true) {
     document.getElementById("correctedSummary").textContent =
       `Original: ${data.original.summary.security_score}/100 (${data.original.summary.total} findings) → Corrected: ${data.fixed.summary.security_score}/100 (${data.fixed.summary.total} findings).`;
     document.getElementById("correctedChanges").innerHTML = data.changes.map(c => `<li>${esc(c)}</li>`).join("");
-    document.getElementById("correctedCode").textContent = data.fixed_code;
+    document.getElementById("correctedCode").innerHTML = fixedCodeHtml(code, data.fixed_code);
     document.getElementById("correctedSection").style.display = "block";
     if (scroll) document.getElementById("correctedSection").scrollIntoView({ behavior: "smooth" });
   } catch (e) { alert("Could not reach the server. Is it running?"); }
