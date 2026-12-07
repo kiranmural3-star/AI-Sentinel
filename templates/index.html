@@ -26,7 +26,7 @@
 
 <section class="section" id="analyzer">
 <h2>Analyzer</h2>
-<p class="sub">Try a sample, or paste your own code. It works in any language — pick one, or leave it on auto-detect.</p>
+<p class="sub">Paste your own code. It works in any language — pick one, or leave it on auto-detect.</p>
 <div class="card">
 <h2>1. Choose the language</h2>
 <p class="hint">The check and the corrected code both follow it. Auto-detect guesses from your code.</p>
@@ -34,8 +34,7 @@
 <select id="language" style="font-size:16px;padding:12px 14px;min-width:220px"><option value="auto">Auto-detect language</option><option value="Python">Python</option><option value="JavaScript">JavaScript</option><option value="TypeScript">TypeScript</option><option value="Java">Java</option><option value="C">C</option><option value="C++">C++</option><option value="C#">C#</option><option value="Go">Go</option><option value="PHP">PHP</option><option value="Ruby">Ruby</option></select>
 </div>
 <h2 style="margin-top:18px">2. Upload or paste your code</h2>
-<p class="hint">Upload a file — the language is set from it — or try a sample. <span id="fileName"></span></p>
-<div class="row" id="sampleBtns"></div>
+<p class="hint">Upload a file — the language is set from it. <span id="fileName"></span></p>
 <div class="row"><input type="file" id="fileInput" accept=".py,.js,.ts,.java,.c,.cpp,.cs,.go,.php,.rb,.txt"></div>
 <textarea id="code" placeholder="Paste code here — Python, JavaScript, Java, C, Go, PHP…"></textarea>
 <h3>3. Context</h3>
@@ -46,7 +45,7 @@
 <p class="hint">Same bug, different risk — a public API ranks higher than an internal tool.</p>
 <div class="row"><button class="btn" id="analyzeBtn">Analyze code</button></div>
 </div>
-<div class="card" id="results" style="margin-top:18px"><p class="empty">Paste code or try a sample, then press Analyze.</p></div>
+<div class="card" id="results" style="margin-top:18px"><p class="empty">Paste code, then press Analyze.</p></div>
 </section>
 
 <section class="section" id="correctedSection" style="display:none">

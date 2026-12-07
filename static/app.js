@@ -1,46 +1,8 @@
-let samples = {};
 let lastResult = null;
 let filterLevel = "All";
 
 function esc(s) {
   return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-async function loadSamples() {
-  try {
-    const r = await fetch("/api/samples");
-    samples = await r.json();
-    const box = document.getElementById("sampleBtns");
-    box.innerHTML = "";
-    const labels = {
-      "vulnerable_login.py": "Vulnerable login (SQLi)",
-      "xss_command.py": "XSS + command injection",
-      "payment_ssrf.py": "Payment SSRF + secrets",
-      "secure_example.py": "Secure example (clean)",
-      "wrong_code_for_testing.py": "All-in-one wrong code (13 flaws)",
-      "vulnerable_js.js": "JavaScript: login + XSS (vulnerable)",
-      "correct_js.js": "JavaScript: secure example (clean)"
-    };
-    Object.keys(samples).forEach(k => {
-      const b = document.createElement("button");
-      b.className = "secondary"; b.textContent = labels[k] || k;
-      b.onclick = () => { document.getElementById("code").value = samples[k]; document.getElementById("fileName").textContent = k; setLanguageFromName(k); };
-      box.appendChild(b);
-    });
-    if (samples["vulnerable_login.py"]) {
-      document.getElementById("code").value = samples["vulnerable_login.py"];
-      document.getElementById("fileName").textContent = "vulnerable_login.py";
-      setLanguageFromName("vulnerable_login.py");
-    }
-  } catch (e) { /* samples optional */ }
-}
-async function loadSample(name) {
-  if (!samples[name]) { await loadSamples(); }
-  if (samples[name]) {
-    document.getElementById("code").value = samples[name];
-    document.getElementById("fileName").textContent = name;
-    setLanguageFromName(name);
-    document.getElementById("analyzer").scrollIntoView({ behavior: "smooth" });
-  }
 }
 const EXT_LANG = {py: "Python", js: "JavaScript", ts: "TypeScript", java: "Java", c: "C", cpp: "C++", cc: "C++", cs: "C#", go: "Go", php: "PHP", rb: "Ruby"};
 function setLanguageFromName(name) {
@@ -60,7 +22,7 @@ function setFilter(l) {
 }
 function render() {
   const box = document.getElementById("results");
-  if (!lastResult) { box.innerHTML = '<p class="empty">Paste code or try a sample, then press Analyze.</p>'; return; }
+  if (!lastResult) { box.innerHTML = '<p class="empty">Paste code, then press Analyze.</p>'; return; }
   const s = lastResult.summary;
   const findings = lastResult.findings.filter(f => filterLevel === "All" || f.level === filterLevel);
   let html = `<div class="score-wrap">
@@ -162,4 +124,4 @@ document.getElementById("analyzeBtn").onclick = analyze;
 document.getElementById("copyFixedBtn").onclick = copyFixed;
 document.getElementById("downloadFixedBtn").onclick = downloadFixed;
 document.getElementById("useFixedBtn").onclick = useFixed;
-loadSamples(); render();
+render();
