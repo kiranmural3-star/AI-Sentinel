@@ -103,8 +103,10 @@ async function getCorrectedCode(scroll = true) {
     const data = await r.json();
     if (!r.ok) { alert(data.error || "Fix failed"); return; }
     lastFixedCode = data.fixed_code;
+    const ol = data.original.summary;
+    const langText = (ol.languages && ol.languages.length > 1) ? "Languages: " + ol.languages.join(", ") : "Language: " + (ol.language || "Unknown");
     document.getElementById("correctedSummary").textContent =
-      `Original: ${data.original.summary.security_score}/100 (${data.original.summary.total} findings) → Corrected: ${data.fixed.summary.security_score}/100 (${data.fixed.summary.total} findings).`;
+      `${langText} · Original: ${ol.security_score}/100 (${ol.total} findings) → Corrected: ${data.fixed.summary.security_score}/100 (${data.fixed.summary.total} findings).`;
     document.getElementById("correctedChanges").innerHTML = data.changes.map(c => `<li>${esc(c)}</li>`).join("");
     document.getElementById("correctedCode").innerHTML = fixedCodeHtml(code, data.fixed_code);
     document.getElementById("correctedSection").style.display = "block";

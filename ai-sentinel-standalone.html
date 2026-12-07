@@ -745,7 +745,8 @@ if (typeof document !== "undefined") {
     } catch (err) { alert("Could not make the corrected code: " + (err && err.message ? err.message : err)); return; }
     const _unused = fixedRes;
     lastFixedCode = r.fixed_code;
-    document.getElementById("correctedSummary").textContent = "Original: " + orig.summary.security_score + "/100 (" + orig.summary.total + " findings) → Corrected: " + fixedRes.summary.security_score + "/100 (" + fixedRes.summary.total + " findings).";
+    var langText = (orig.summary.languages && orig.summary.languages.length > 1) ? "Languages: " + orig.summary.languages.join(", ") : "Language: " + (orig.summary.language || "Unknown");
+    document.getElementById("correctedSummary").textContent = langText + " · Original: " + orig.summary.security_score + "/100 (" + orig.summary.total + " findings) → Corrected: " + fixedRes.summary.security_score + "/100 (" + fixedRes.summary.total + " findings).";
     document.getElementById("correctedChanges").innerHTML = r.changes.map(c => "<li>" + esc(c) + "</li>").join("");
     document.getElementById("correctedCode").innerHTML = fixedCodeHtml(code, r.fixed_code);
     document.getElementById("correctedSection").style.display = "block";
