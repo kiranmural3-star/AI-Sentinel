@@ -307,7 +307,7 @@ def _generic_checks(lines, routes, tainted, ui_ctx):
                 "Deserializing untrusted data can execute code while loading it.",
                 "Use JSON for untrusted data. Only deserialize data you created and trust completely."))
         # SSRF, any language (only when the URL comes from user input)
-        if re.search(r"\b(fetch|axios\.get|axios\s*\(|http\.get|https\.get|HttpClient|curl_exec|requests\.get|urllib.*urlopen)\b", raw):
+        if re.search(r"\b(fetch|axios\.get|axios\s*\(|http\.get|https\.get|HttpClient|curl_exec|requests\.get|urllib.*urlopen)\b", raw) and "allowedHosts" not in raw and "hostname" not in raw and not any("startswith('https://" in lines[j] or "allowedHosts" in lines[j] or "hostname" in lines[j] for j in range(max(0, i - 3), i)):
             if tainted_here:
                 out.append(_make_generic(7.5, "Server-side request forgery (SSRF)", "CWE-918", i, lines, routes, tainted, ui_ctx,
                     "The app fetches a URL that may come from user input. An attacker can make the server hit internal services.",
@@ -591,8 +591,8 @@ def analyze_code(code, ui_ctx=None):
                         "Use yaml.safe_load(data) instead of yaml.load(data).",
                         {}))
 
-            # SSRF
-            if func_name.startswith("requests.") or func_name in ("urllib.request.urlopen", "urlopen"):
+            # SSRF (a host allowlist check just above the call means it is guarded)
+            if (func_name.startswith("requests.") or func_name in ("urllib.request.urlopen", "urlopen")) and not any("startswith('https://" in lines[j] or "allowedHosts" in lines[j] or "hostname" in lines[j] for j in range(max(0, lineno - 4), lineno - 1)):
                 findings.append(_make(7.5, "Server-side request forgery (SSRF)", "CWE-918", lineno, lines, tree, routes, tainted, ui_ctx,
                     "The app fetches a URL that may come from user input. An attacker can make the server hit internal services.",
                     "Allow-list hosts, validate the URL, and block private / localhost addresses before fetching.",

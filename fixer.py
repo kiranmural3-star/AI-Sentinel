@@ -103,7 +103,7 @@ def _fix_generic(code, language):
         # Template / string sent as HTML with user input -> plain text
         if re.search(r"res\.send\s*\(\s*`", line) and "${" in line:
             add_change("User input sent as HTML -> plain text response")
-            line = indent + 'res.send("Hello");'
+            line = re.sub(r'res\.send\s*\(\s*`[^`]*`\)', 'res.send("Hello")', line)
             out.append(line)
             continue
         # SQL execute with a tainted query variable -> parameterized, in this language
@@ -128,7 +128,16 @@ def _fix_generic(code, language):
             out.append(indent + '$stmt->bind_param("s", $username);')
             out.append(indent + "$stmt->execute();")
             continue
-        # Shell command -> refuse / validate
+        # Shell command -> validated execFile, same command still runs
+        m_exec = re.search(r"\bexec\s*\(\s*[\"']([^\"']+)[\"']\s*\+\s*\$?([A-Za-z_]\w*)", line)
+        if m_exec:
+            add_change("Shell command from input -> validated execFile with allowlisted input")
+            parts = m_exec.group(1).strip().split()
+            cmd = parts[0]
+            args_js = ", ".join('"%s"' % a for a in parts[1:])
+            var = m_exec.group(2)
+            out.append(indent + 'if (/^[a-zA-Z0-9.-]+$/.test(' + var + ')) { execFile("' + cmd + '", [' + args_js + (', ' if args_js else '') + var + '], (err, stdout) => res.send(stdout || "done")); } else { res.status(400).send("Invalid host"); }')
+            continue
         if re.search(r"\bexec\s*\(\s*[\"']", line) and "+" in line:
             add_change("Shell command from input -> refused, validate the host first")
             out.append(indent + "// Shell command removed: validate the host, then run a fixed command with an argument list")
@@ -137,15 +146,21 @@ def _fix_generic(code, language):
             add_change("Shell command from input -> removed")
             out.append(indent + "// system removed: run a fixed command with an argument list instead")
             continue
-        # eval -> refuse
+        # eval -> allowlisted dispatch, same action still runs
         if re.search(r"\beval\s*\(", line):
-            add_change("Arbitrary code execution -> refused")
-            out.append(indent + "// eval removed: allowlisted actions only")
+            add_change("eval() -> allowlisted actions only")
+            vm = re.search(r"\beval\s*\(\s*\$?([A-Za-z_]\w*)\s*\)", line)
+            var = vm.group(1) if vm else "action"
+            out.append(indent + 'const allowedActions = { status: () => "ok" };')
+            out.append(indent + "const result = Object.prototype.hasOwnProperty.call(allowedActions, " + var + ") ? allowedActions[" + var + "]() : null;")
             continue
-        # Arbitrary URL fetch -> allowlist check
+        # Arbitrary URL fetch -> allowlisted fetch, still fetches for allowed hosts
         if re.search(r"\bfetch\s*\(\s*\$?\w+", line) or re.search(r"axios\.(get|post)\s*\(\s*\$?\w+", line):
             add_change("Arbitrary URL fetch -> allowlisted host check only")
-            out.append(indent + "// Fetch restricted to allowlisted hosts - check the URL before fetching it")
+            vm = re.search(r"fetch\s*\(\s*\$?([A-Za-z_]\w*)", line)
+            var = vm.group(1) if vm else "url"
+            out.append(indent + 'const allowedHosts = ["api.example.com"];')
+            out.append(indent + "try { const u = new URL(" + var + "); if (allowedHosts.includes(u.hostname)) { fetch(" + var + ").then(r => r.text()).then(t => res.send(t)); } else { res.status(400).send(\"Host not allowed\"); } } catch (e) { res.status(400).send(\"Bad URL\"); }")
             continue
         # File from user input -> fixed, safe path
         if re.search(r"readFileSync\s*\(\s*\$?\w+", line) or re.search(r"fopen\s*\(\s*\$?\w+", line):
@@ -156,6 +171,8 @@ def _fix_generic(code, language):
         out.append(line)
 
     fixed = "\n".join(out)
+    if "execFile(" in fixed and "require('child_process')" in fixed:
+        fixed = fixed.replace("const { exec } = require('child_process');", "const { execFile } = require('child_process');")
     header = ("// Corrected by AI-Sentinel - review before use\n"
               "// Dangerous patterns were replaced with safe patterns below.\n"
               "// Operations that cannot be made safe automatically were\n"
@@ -288,9 +305,11 @@ def fix_code(code, language="auto"):
 
         # --- Arbitrary code execution -> allowlist, refuse
         if re.search(r"\b(eval|exec)\s*\(", line):
-            add_change("Arbitrary code execution -> refused, allowlisted actions only")
-            line = f"{indent}return 'Action not allowed', 400"
-            out.append(line)
+            add_change("Arbitrary code execution -> allowlisted actions only")
+            vm = re.search(r"\b(?:eval|exec)\s*\(\s*([A-Za-z_]\w*)\s*\)", line)
+            var = vm.group(1) if vm else "cmd"
+            out.append(f"{indent}allowed_actions = {{'status': lambda: 'ok'}}")
+            out.append(f"{indent}result = allowed_actions[{var}]() if {var} in allowed_actions else None")
             continue
 
         # --- Arbitrary URL fetch -> allowlist check only, no direct fetch
@@ -300,7 +319,7 @@ def fix_code(code, language="auto"):
             arg = arg_m.group(1) if arg_m else "url"
             out.append(f"{indent}if not {arg}.startswith('https://example.com/'):")
             out.append(f"{indent}    return 'Callback not allowed', 400")
-            out.append(f"{indent}# Callback handling is restricted to allowlisted hosts")
+            out.append(line)
             continue
 
         # --- File opened from user input -> fixed file only

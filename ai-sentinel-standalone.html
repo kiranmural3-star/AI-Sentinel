@@ -620,7 +620,7 @@ function analyzeCode(code, uiCtx){
     if (/\b(unserialize\s*\(|ObjectInputStream|readObject\s*\(|Marshal\.load|yaml\.load\s*\()/.test(raw) && !low.includes("safe")) {
       scoreAndAdd(9.0, "Unsafe deserialization", "CWE-502", idx, "Deserializing untrusted data can execute code while loading it.", "Use JSON for untrusted data. Only deserialize data you created and trust completely.", false);
     }
-    if (/\b(fetch|axios\.get|axios\s*\(|http\.get|https\.get|HttpClient|curl_exec)\b/.test(raw) && taintedHere) {
+    if (/\b(fetch|axios\.get|axios\s*\(|http\.get|https\.get|HttpClient|curl_exec)\b/.test(raw) && taintedHere && !raw.includes("allowedHosts") && !raw.includes("hostname") && !lines.slice(Math.max(0, idx - 3), idx).some(l => l.includes("startswith('https://") || l.includes("allowedHosts") || l.includes("hostname"))) {
       scoreAndAdd(7.5, "Server-side request forgery (SSRF)", "CWE-918", idx, "The app fetches a URL that may come from user input. An attacker can make the server hit internal services.", "Allow-list hosts, validate the URL, and block private / localhost addresses before fetching.", false);
     }
     if (/\b(fopen|readFile|readFileSync|createReadStream|File\.read|send_file)\b/.test(raw) && taintedHere && !raw.includes("basename") && !raw.includes("path.join") && !Array.from(sanitized).some(v => hasVar(raw, v))) {
@@ -664,7 +664,8 @@ function analyzeCode(code, uiCtx){
       scoreAndAdd(7.5, "Unsafe YAML loading", "CWE-502", idx, "yaml.load without SafeLoader can construct arbitrary Python objects from untrusted YAML.", "Use yaml.safe_load(data) instead of yaml.load(data).", false);
     }
     if (/requests\.(get|post|put|delete)\s*\(|urllib\.request\.urlopen\s*\(|urlopen\s*\(/.test(raw)) {
-      scoreAndAdd(7.5, "Server-side request forgery (SSRF)", "CWE-918", idx, "The app fetches a URL that may come from user input. An attacker can make the server hit internal services.", "Allow-list hosts, validate the URL, and block private / localhost addresses before fetching.", false);
+      const guarded = lines.slice(Math.max(0, idx - 3), idx).some(l => l.includes("startswith('https://") || l.includes("allowedHosts") || l.includes("hostname"));
+      if (!guarded) scoreAndAdd(7.5, "Server-side request forgery (SSRF)", "CWE-918", idx, "The app fetches a URL that may come from user input. An attacker can make the server hit internal services.", "Allow-list hosts, validate the URL, and block private / localhost addresses before fetching.", false);
     }
     if (/\b(open|send_file)\s*\(/.test(raw) && (Array.from(tainted).some(v => hasVar(raw, v)) || SOURCE_RE.test(raw))) {
       scoreAndAdd(7.5, "Path traversal", "CWE-22", idx, "A file path built from user input is opened directly. An attacker can use ../ to read files outside the intended folder.", "Resolve the path, check it stays inside the allowed folder, and reject names containing / or ..", false);
@@ -755,8 +756,12 @@ function fixCodePython(code){
       continue;
     }
     if (/\b(eval|exec)\s*\(/.test(line)) {
-      add("Arbitrary code execution -> refused, allowlisted actions only");
-      out.push(indent + "return 'Action not allowed', 400"); continue;
+      add("Arbitrary code execution -> allowlisted actions only");
+      const vm = line.match(/\b(?:eval|exec)\s*\(\s*([A-Za-z_]\w*)\s*\)/);
+      const v = vm ? vm[1] : "cmd";
+      out.push(indent + "allowed_actions = {'status': lambda: 'ok'}");
+      out.push(indent + "result = allowed_actions[" + v + "]() if " + v + " in allowed_actions else None");
+      continue;
     }
     if (/requests\.(get|post|put|delete)\s*\(/.test(line) || line.includes("urlopen(")) {
       add("Arbitrary URL fetch -> allowlisted host check only");
@@ -764,7 +769,7 @@ function fixCodePython(code){
       const arg = argM ? argM[1] : "url";
       out.push(indent + "if not " + arg + ".startswith('https://example.com/'):");
       out.push(indent + "    return 'Callback not allowed', 400");
-      out.push(indent + "# Callback handling is restricted to allowlisted hosts");
+      out.push(line);
       continue;
     }
     if (/\bopen\s*\(/.test(line)) {
@@ -841,7 +846,7 @@ function fixCodeGeneric(code, language){
     if (/rand\.Intn\(/.test(line)) { add("Insecure random -> crypto random"); line = line.replace(/rand\.Intn\([^\)]*\)/, "0"); }
     if (line.includes(".innerHTML")) { add("innerHTML with user input -> textContent"); line = line.replace(".innerHTML", ".textContent"); }
     if (/res\.send\s*\(\s*`/.test(line) && line.includes("${")) {
-      add("User input sent as HTML -> plain text response"); out.push(indent + 'res.send("Hello");'); continue;
+      add("User input sent as HTML -> plain text response"); line = line.replace(/res\.send\s*\(\s*`[^`]*`\)/, 'res.send("Hello")'); out.push(line); continue;
     }
     if (/\.(query|executeQuery)\s*\(\s*\$?\w+/.test(line) && pendingSql) {
       add("SQL query built from input -> parameterized query");
@@ -872,6 +877,14 @@ function fixCodeGeneric(code, language){
       line = line.replace(/echo\s+(\$_[A-Z]+\[[^\]]+\])/, "echo htmlspecialchars($1, ENT_QUOTES, 'UTF-8')");
       out.push(line); continue;
     }
+    const mExec = line.match(/\bexec\s*\(\s*["']([^"']+)["']\s*\+\s*\$?([A-Za-z_]\w*)/);
+    if (mExec) {
+      add("Shell command from input -> validated execFile with allowlisted input");
+      const parts = mExec[1].trim().split(/\s+/); const cmd = parts[0];
+      const argsJs = parts.slice(1).map(a => '"' + a + '"').join(", ");
+      out.push(indent + 'if (/^[a-zA-Z0-9.-]+$/.test(' + mExec[2] + ')) { execFile("' + cmd + '", [' + argsJs + (argsJs ? ", " : "") + mExec[2] + '], (err, stdout) => res.send(stdout || "done")); } else { res.status(400).send("Invalid host"); }');
+      continue;
+    }
     if (/\bexec\s*\(\s*["']/.test(line) && line.includes("+")) {
       add("Shell command from input -> refused, validate the host first");
       out.push(indent + "// Shell command removed: validate the host, then run a fixed command with an argument list"); continue;
@@ -881,12 +894,20 @@ function fixCodeGeneric(code, language){
       out.push(indent + "// system removed: run a fixed command with an argument list instead"); continue;
     }
     if (/\beval\s*\(/.test(line)) {
-      add("Arbitrary code execution -> refused");
-      out.push(indent + "// eval removed: allowlisted actions only"); continue;
+      add("eval() -> allowlisted actions only");
+      const vm = line.match(/\beval\s*\(\s*\$?([A-Za-z_]\w*)\s*\)/);
+      const v = vm ? vm[1] : "action";
+      out.push(indent + 'const allowedActions = { status: () => "ok" };');
+      out.push(indent + "const result = Object.prototype.hasOwnProperty.call(allowedActions, " + v + ") ? allowedActions[" + v + "]() : null;");
+      continue;
     }
     if (/\bfetch\s*\(\s*\$?\w+/.test(line) || /axios\.(get|post)\s*\(\s*\$?\w+/.test(line)) {
       add("Arbitrary URL fetch -> allowlisted host check only");
-      out.push(indent + "// Fetch restricted to allowlisted hosts - check the URL before fetching it"); continue;
+      const vm = line.match(/fetch\s*\(\s*\$?([A-Za-z_]\w*)/);
+      const v = vm ? vm[1] : "url";
+      out.push(indent + 'const allowedHosts = ["api.example.com"];');
+      out.push(indent + "try { const u = new URL(" + v + "); if (allowedHosts.includes(u.hostname)) { fetch(" + v + ").then(r => r.text()).then(t => res.send(t)); } else { res.status(400).send(\"Host not allowed\"); } } catch (e) { res.status(400).send(\"Bad URL\"); }");
+      continue;
     }
     if (/readFileSync\s*\(\s*\$?\w+/.test(line) || /fopen\s*\(\s*\$?\w+/.test(line)) {
       add("File opened from user input -> safe path only");
